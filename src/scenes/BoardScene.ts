@@ -1027,6 +1027,8 @@ export class BoardScene extends Phaser.Scene {
       bold: true,
     });
     text.setScale(Math.min(1, (contentWidth(this) - SPACE.xl) / text.width));
+    const half = text.displayWidth / 2 + SPACE.sm;
+    text.setX(Phaser.Math.Clamp(x, contentLeft(this) + half, contentLeft(this) + contentWidth(this) - half));
     text.setDepth(30);
     this.hint = text;
     this.tweens.add({
@@ -1219,7 +1221,8 @@ export class BoardScene extends Phaser.Scene {
 
   private rotationAvailable(): boolean {
     const save = services(this).store.data;
-    return this.level.rules.allowedOps.has('rotate') && this.intro === null &&
+    // Et utsnitt over hele brettet kan aldri roteres med en låst brikke i seg.
+    return this.level.rules.allowedOps.has('rotate') && !this.view.tiles.some((t) => t.locked) && this.intro === null &&
       (save.introsSeen.includes('w2-01') || (save.stars['w2-01']?.stars ?? 0) > 0);
   }
 

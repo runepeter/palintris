@@ -156,7 +156,7 @@ export class GestureMachine {
       if (t.kind === 'hand' && t.item === 'remove') {
         return this.env.canRemove() ? [{ type: 'remove', index: s.index }] : [hint('handEmpty')];
       }
-      return [];
+      return t.kind === 'tile' && t.index !== s.index ? [hint('notAdjacent')] : [];
     }
     return [];
   }
