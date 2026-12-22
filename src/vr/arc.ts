@@ -1,5 +1,9 @@
-/** Mål i meter. Origo er spillerens bryst i radhøyde, -z er rett fram. */
+/** Bordets egne mål, før SCALE gjør dem til meter. Origo er midt i spilleren i radhøyde, -z er rett fram. */
 export const RADIUS = 0.65;
+/** Meter fra spilleren til steinene. Prøvd på Quest 2: 0,65 ga ikke plass til armene. */
+const DISTANCE = 0.85;
+/** Hele bordet skaleres om øynene. Alt ser da like stort ut, og strålen krever samme håndbevegelse. */
+export const SCALE = DISTANCE / RADIUS;
 /** Største stein. Lange rekker krymper så de ytterste ikke havner utenfor synsfeltet. */
 export const TILE = 0.117;
 const MAX_PITCH = 0.135;

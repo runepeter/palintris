@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, PointsMaterial, type Vector3 } from 'three';
+import { SCALE } from './arc';
 import { sparkTexture } from './textures';
 
 const COUNT = 320;
@@ -20,7 +21,8 @@ export class Sparks {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(this.position, 3));
     geometry.setAttribute('color', new BufferAttribute(this.shown, 3));
-    this.points = new Points(geometry, new PointsMaterial({ map: sparkTexture(), size: 0.024, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false }));
+    // Punktstørrelse følger ikke skaleringen av bordet.
+    this.points = new Points(geometry, new PointsMaterial({ map: sparkTexture(), size: 0.024 * SCALE, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false }));
     this.points.frustumCulled = false;
     this.points.visible = false;
   }

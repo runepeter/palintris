@@ -30,7 +30,7 @@ interface Grip {
 
 const TAP_TRAVEL = 0.025;
 const TWIST = Math.PI / 4;
-/** Vide grep når 45° først ved over 30 cm høydeforskjell. Denne grensen holder vrien liten. */
+/** I bordets mål, som PUSH. Vide grep når 45° først ved stor høydeforskjell. Denne grensen holder vrien liten. */
 const TWIST_HEIGHT = 0.16;
 /** Prøvd på brillene. Uavhengig av steinstørrelsen, så store steiner ikke krever større armbevegelse. */
 const PUSH = 0.05;

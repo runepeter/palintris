@@ -10,7 +10,7 @@ import type { SegmentAction } from '../game/gestures';
 import { segmentOptions } from '../game/operations';
 import { resultPresentation } from '../game/feedback';
 import { COLORS, symbolColor } from '../theme/theme';
-import { RADIUS, slotPose, TILE, tileFor, type ArcPoint } from './arc';
+import { RADIUS, SCALE, slotPose, TILE, tileFor, type ArcPoint } from './arc';
 import type { Landing, QuestGame, Reward } from './game';
 import type { BoardGestures } from './gestures';
 import { Sparks } from './sparks';
@@ -89,6 +89,7 @@ export class Table {
     sun.position.set(0.5, 2, 1);
     scene.add(new AmbientLight(COLORS.white, 1.2), sun, this.makeStars(), this.root);
     this.root.add(this.boardGroup, this.shelf, this.portal, this.makePanel());
+    this.root.scale.setScalar(SCALE);
     this.boardGroup.add(this.sparks.points);
     this.meterMesh.position.set(0, -0.53, -0.62);
     this.meterMesh.lookAt(0, ROW_BELOW_EYES, 0);
@@ -100,7 +101,7 @@ export class Table {
   /** Flytter bordet til spilleren, bare rundt loddrett akse så det alltid står i vater. */
   place(head: Vector3, facing: Quaternion): void {
     const forward = new Vector3(0, 0, -1).applyQuaternion(facing);
-    this.root.position.set(head.x, Math.max(0.45, head.y - ROW_BELOW_EYES), head.z);
+    this.root.position.set(head.x, Math.max(0.45, head.y - ROW_BELOW_EYES * SCALE), head.z);
     this.root.rotation.set(0, Math.atan2(-forward.x, -forward.z), 0);
     this.root.updateMatrixWorld(true);
   }

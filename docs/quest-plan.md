@@ -41,7 +41,7 @@ Kilder: [90 fps på Quest 2](https://developers.meta.com/vr/documentation/web/we
 
 ## VR-konseptet: kroppen er speilaksen
 
-Spilleren sitter midt foran en bue av edelstener i armlengdes avstand. Midten av rekken er rett foran ansiktet, litt under øyehøyde, så hvert par er én stein til venstre og én til høyre, like langt ut. Like par bindes sammen av en lysbue over bordet. Et palindrom er når alle buene lyser.
+Spilleren sitter midt foran en bue av edelstener litt utenfor armlengdes avstand. Midten av rekken er rett foran ansiktet, litt under øyehøyde, så hvert par er én stein til venstre og én til høyre, like langt ut. Like par bindes sammen av en lysbue over bordet. Et palindrom er når alle buene lyser.
 
 | Trekk | Med to hender | Med én hånd |
 |---|---|---|
@@ -49,9 +49,9 @@ Spilleren sitter midt foran en bue av edelstener i armlengdes avstand. Midten av
 | Speil | ta hver ende, vri som et ratt, slipp | trykk på begge ender, trykk «Speil» |
 | Roter | ta hver ende, skyv begge til siden, slipp | trykk på begge ender, trykk «Roter» |
 
-- **Hender og kontrollere** gir samme trekk. Steiner kan tas direkte eller på avstand med stråle.
+- **Hender og kontrollere** gir samme trekk. Steinene tas helst med stråle, for de står 85 cm unna så armene får plass. Lener spilleren seg fram, kan de også tas direkte.
 - **Komfort:** sittende, ingen kunstig bevegelse, alt innen ca. ±55°. Bordet stilles etter hodehøyden, og «Sentrer» flytter det.
-- **Lesbarhet:** Knapt 12 cm steiner på 65 cm avstand (ca. 10°). De krymper først når rekken har mer enn ti steiner. Tekst minst 1°.
+- **Lesbarhet:** Drøyt 15 cm steiner på 85 cm avstand (ca. 10°). De krymper først når rekken har mer enn ti steiner. Tekst minst 1°.
 - **Respons:** hvert trekk gir gnister og vibrasjon. Nye par tenner buen, speiling gir ekstra gnister, og seier tenner parene utenfra og inn før stjernene kommer.
 - **Fargeblindhet:** hver stein har farge, form og bokstav, alltid på.
 - **Redusert bevegelse** følger `prefers-reduced-motion`. VR-klienten får eget domene og kan ikke lese webspillets innstilling.
@@ -100,7 +100,7 @@ Webspillet sammenlignes ved å bygge før og etter og sammenligne filene i `dist
 |---|---|
 | Bildefrekvens [M] | én lyskilde, ingen skygger, få tegnekall, måler i spillet |
 | To-håndsgester er slitsomme eller upresise [M] | én-håndsvei for alle trekk |
-| Håndsporing mister hender som krysser [M] | vri utløses ved 45° eller 16 cm høydeforskjell, så hendene trenger ikke krysse |
+| Håndsporing mister hender som krysser [M] | vri utløses ved 45° eller 21 cm høydeforskjell, så hendene trenger ikke krysse |
 | Knip med vridd håndflate åpner systemmenyen [M] | egen rad i testoppskriften, knapper som reserve |
 | Nettleseren på Quest 2 fryses | behold avhengighetene få, unngå nye WebXR-tillegg |
 | Mekanikken endres etter brukertest av fast lengde | ingen regler i VR-laget |
