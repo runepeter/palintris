@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { test } from '@playwright/test';
-import { hook } from './helpers';
+import { hook, pauseClock } from './helpers';
 import type { TestHook } from '../src/scenes/hookTypes';
 
 const required = <T>(value: T | undefined): T => {
@@ -57,7 +57,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 360, height: 500 }
     }
     await mkdir('/tmp/palintris-rotation-after', { recursive: true });
     await page.screenshot({ path: `/tmp/palintris-rotation-after/controls-${viewport.width}x${viewport.height}.png`, scale: 'css' });
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await pauseClock(page);
     await page.clock.runFor(32);
     await page.mouse.click(required(buttons[0]).x, required(buttons[0]).y);
     expect((await h.view()).tiles.map((t) => t.id)).toEqual([...original.tiles.slice(1), required(original.tiles[0])].map((t) => t.id));
@@ -82,7 +82,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
   expect(await controls(page)).toEqual([]);
   const old = await h.view();
   const start = await h.slot(0);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   for (let i = 1; i < old.tiles.length; i++) await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('q');
   await page.clock.runFor(300);
@@ -115,7 +115,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
       const otherFrom = required(layout.slots[dir === 'left' ? 1 : 0]);
       const otherTo = required(layout.slots[dir === 'left' ? 0 : 1]);
       const buttons = await controls(page);
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      await pauseClock(page);
       await page.clock.runFor(32);
       await mkdir('/tmp/palintris-rotation-after', { recursive: true });
       await page.screenshot({ path: `/tmp/palintris-rotation-after/${id}-${viewport.width}x${viewport.height}.png`, scale: 'css' });
@@ -157,7 +157,7 @@ for (const reduced of [true, false]) {
     await page.clock.install();
     await enterRotation(page, 'w2-07', true, reduced, false);
     const button = required((await controls(page))[0]);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await pauseClock(page);
     await page.clock.runFor(32);
     await page.mouse.click(button.x, button.y);
     await page.clock.runFor(32);
@@ -178,7 +178,7 @@ test('resize under wrap rydder buen og snapper alle ID-er til sluttvisningen', a
   await page.clock.install();
   await enterRotation(page, 'w2-07');
   const button = required((await controls(page))[0]);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   await page.clock.runFor(32);
   await page.mouse.click(button.x, button.y);
   await page.clock.runFor(190);

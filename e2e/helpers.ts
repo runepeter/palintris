@@ -86,8 +86,22 @@ export const hook = (page: Page): Hook => ({
   waitIdle: () => page.waitForFunction(() => window.__palintris !== undefined && !window.__palintris.busy()),
 });
 
+/**
+ * Klokken går videre mellom avlesning og pauseAt, så en treg maskin kan passere målet.
+ * pauseAt stopper klokken før den kaster, så andre forsøk leser en stillestående klokke.
+ */
+export const pauseClock = async (page: Page, aheadMs = 1000): Promise<void> => {
+  const pause = async (): Promise<void> => page.clock.pauseAt(await page.evaluate((ms) => Date.now() + ms, aheadMs));
+  try {
+    await pause();
+  } catch (error) {
+    if (!String(error).includes('Cannot fast-forward to the past')) throw error;
+    await pause();
+  }
+};
+
 export const pauseAnimationClock = async (page: Page): Promise<void> => {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   await page.clock.runFor(32);
 };
 

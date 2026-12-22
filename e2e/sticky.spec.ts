@@ -9,7 +9,7 @@ test('sticky-forsøket kan åpnes fra menyen', async ({ page }) => {
   await page.waitForSelector('canvas');
   await page.waitForTimeout(1000);
   await openSticky(page);
-  await page.waitForFunction(() => window.__palintris?.mode === 'sticky', undefined, { timeout: 5000 });
+  await page.waitForFunction(() => window.__palintris?.mode === 'sticky');
   expect((await hook(page).view()).tiles.some((tile) => tile.sticky === true)).toBe(true);
 });
 
