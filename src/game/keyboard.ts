@@ -1,4 +1,4 @@
-import type { GestureEnv, Intent, SegmentAction } from './gestures';
+import { fixedWindow, type GestureEnv, type Intent, type SegmentAction } from './gestures';
 
 export type KeyCode =
   | 'ArrowLeft'
@@ -66,6 +66,8 @@ export class KeyboardController {
 
   handle(evt: KeyEvt): KeyIntent[] {
     const d = step(evt.code);
+    const length = this.env.segmentLength?.();
+    if (length !== undefined && (d !== 0 || evt.code === 'Space')) return this.moveFrame(d, length);
     if (d !== 0) return evt.shift ? this.extend(d) : this.move(d);
     switch (evt.code) {
       case 'Space':
@@ -106,6 +108,16 @@ export class KeyboardController {
     return [];
   }
 
+  /** Første trykk viser rammen der markøren står; deretter flytter pilene den ett hakk. */
+  private moveFrame(d: -1 | 0 | 1, length: number): KeyIntent[] {
+    const seg = this.state.segment;
+    const count = this.env.count();
+    const from = seg === null ? fixedWindow(this.state.cursor, count, length).from
+      : Math.max(0, Math.min(count - length, seg.anchor + d));
+    this.state = { cursor: from, selected: null, segment: { anchor: from, end: from + length - 1 } };
+    return [];
+  }
+
   private extend(d: -1 | 1): KeyIntent[] {
     const seg = this.state.segment ?? { anchor: this.state.cursor, end: this.state.cursor };
     const next = this.clamp(seg.end + d);
@@ -142,7 +154,8 @@ export class KeyboardController {
     const from = Math.min(seg.anchor, seg.end);
     const to = Math.max(seg.anchor, seg.end);
     if (action === 'mirror' && to - from + 1 < 3) return [{ type: 'hint', reason: 'segmentTooShort' }];
-    this.state = { ...this.state, segment: null };
+    // En ramme med fast lengde blir stående, så trekket kan gjentas eller justeres.
+    if (this.env.segmentLength?.() === undefined) this.state = { ...this.state, segment: null };
     return [{ type: 'segment', from, to, action }];
   }
 }

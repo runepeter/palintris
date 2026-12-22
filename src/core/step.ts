@@ -28,6 +28,7 @@ const swap = (_rules: Rules, snap: Snapshot, a: number, b: number): Result<Snaps
 };
 
 const segment = (
+  rules: Rules,
   snap: Snapshot,
   from: number,
   to: number,
@@ -36,6 +37,7 @@ const segment = (
   const n = snap.tiles.length;
   if (!inRange(from, n) || !inRange(to, n) || from > to) return reject('outOfRange');
   const seg = snap.tiles.slice(from, to + 1);
+  if (rules.segmentLength !== undefined && seg.length !== rules.segmentLength) return reject('segmentLength');
   if (seg.length < minLen) return reject('segmentTooShort');
   if (seg.some((t) => t.locked)) return reject('segmentContainsLocked');
   return ok(seg);
@@ -50,12 +52,13 @@ const replaceSegment = (snap: Snapshot, from: number, seg: readonly Tile[]): Sna
 };
 
 const rotate = (
+  rules: Rules,
   snap: Snapshot,
   from: number,
   to: number,
   dir: 'left' | 'right'
 ): Result<Snapshot, RejectReason> => {
-  const seg = segment(snap, from, to, 2);
+  const seg = segment(rules, snap, from, to, 2);
   if (!seg.ok) return seg;
   const s = [...seg.value];
   if (dir === 'left') {
@@ -68,8 +71,8 @@ const rotate = (
   return ok(replaceSegment(snap, from, s));
 };
 
-const mirror = (snap: Snapshot, from: number, to: number): Result<Snapshot, RejectReason> => {
-  const seg = segment(snap, from, to, 3);
+const mirror = (rules: Rules, snap: Snapshot, from: number, to: number): Result<Snapshot, RejectReason> => {
+  const seg = segment(rules, snap, from, to, 3);
   if (!seg.ok) return seg;
   return ok(replaceSegment(snap, from, [...seg.value].reverse()));
 };
@@ -113,9 +116,9 @@ const dispatchMove = (
     case 'swap':
       return swap(rules, snap, cmd.a, cmd.b);
     case 'rotate':
-      return rotate(snap, cmd.from, cmd.to, cmd.dir);
+      return rotate(rules, snap, cmd.from, cmd.to, cmd.dir);
     case 'mirror':
-      return mirror(snap, cmd.from, cmd.to);
+      return mirror(rules, snap, cmd.from, cmd.to);
     case 'insertWild':
       return insertWild(rules, snap, cmd.at);
     case 'remove':

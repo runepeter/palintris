@@ -50,6 +50,7 @@ export const legalMoves = (rules: Rules, snap: Snapshot): MoveCommand[] => {
       for (let to = from + 1; to < n; to++) {
         if (locked[to] === true) break;
         const len = to - from + 1;
+        if (rules.segmentLength !== undefined && len !== rules.segmentLength) continue;
         if (ops.has('rotate') && len >= 2) {
           moves.push({ type: 'rotate', from, to, dir: 'left' });
           moves.push({ type: 'rotate', from, to, dir: 'right' });

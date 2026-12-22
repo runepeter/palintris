@@ -27,6 +27,7 @@ import { computeLayout, hitGap, hitTile } from '../game/layout';
 import { BLITZ_NEXT } from '../game/modes/blitz';
 import type { BoardMode, ModeLevel } from '../game/modes/types';
 import { moveAnimationFor, rotationControlsLayout, wholeRotationPath, rotationPoint, type MoveAnimation, type RotationPath } from '../game/moveAnimation';
+import { fastLengdeIntro, fastLengdeTool, isFastLengdeStart } from '../game/modes/fastlengde';
 import { STICKY_LEVELS } from '../game/modes/sticky';
 import type { SessionReject, SessionView } from '../game/session';
 import { BoardSession, type SessionHint } from '../game/session';
@@ -34,7 +35,7 @@ import { canUseSpeilglimt, speilglimtBalance } from '../game/tools';
 import { speilglimtHandLayout, speilglimtInstruction, type HandBox, type SpeilglimtInstruction } from './speilglimtPresentation';
 import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
 import { Effects } from './effects';
-import { introHeight, IntroOverlay } from './IntroOverlay';
+import { INTRO_COMPACT_BELOW, introHeight, IntroOverlay } from './IntroOverlay';
 import { SegmentMenu } from './SegmentMenu';
 import { services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
@@ -109,6 +110,7 @@ const HINT_TEXT: Readonly<Record<HintReason | SessionReject, string>> = {
   segmentContainsLocked: 'Segmentet inneholder låst brikke',
   segmentTooShort: 'Segment må ha minst 3',
   handEmpty: 'Hånden er tom',
+  segmentLength: 'Utsnittet har feil lengde',
   notAdjacent: 'Ikke naboer',
   notAllowed: 'Ikke tillatt her',
   minLength: 'Rekka kan ikke bli kortere',
@@ -151,6 +153,7 @@ export class BoardScene extends Phaser.Scene {
   private mirrorGfx!: Phaser.GameObjects.Graphics;
   private portalGfx!: Phaser.GameObjects.Graphics;
   private gapGfx!: Phaser.GameObjects.Graphics;
+  private frameGfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Container;
   private exitButton!: Phaser.GameObjects.Container;
   private helpButton!: Phaser.GameObjects.Container;
@@ -365,6 +368,7 @@ export class BoardScene extends Phaser.Scene {
       hasWild: () => this.view.hand.wild > 0,
       canRemove: () => this.view.hand.remove > 0,
       canSegment: () => this.level.rules.allowedOps.has('rotate') || this.level.rules.allowedOps.has('mirror'),
+      segmentLength: () => this.level.rules.segmentLength,
     };
     this.machine = new GestureMachine(env);
     this.keyboard = new KeyboardController(env);
@@ -374,6 +378,7 @@ export class BoardScene extends Phaser.Scene {
       this.tweens.add({ targets: this.portalGfx, alpha: 0.62, duration: 1600, yoyo: true, repeat: -1, ease: EASING.fade });
     }
     this.gapGfx = this.add.graphics().setDepth(7);
+    this.frameGfx = this.add.graphics().setDepth(8);
     this.hud = this.add.container(0, 0).setDepth(10);
     this.exitButton = makeButton(this, {
       x: 0, y: 30, width: 68, height: 44, label: '← Meny', labelSize: 13, accent: COLORS.line,
@@ -891,16 +896,36 @@ export class BoardScene extends Phaser.Scene {
       }
     });
 
+    this.drawFixedFrame(span);
     this.syncDrag(s);
     this.syncWildGhost(s);
     this.drawGaps(s);
     this.armedRing?.setVisible(s.name === 'wildArmed');
     if (s.name === 'menu') {
-      const p = this.segmentAnchor(s.from, s.to);
-      this.menu.show(p.x, p.y, segmentOptions(this.level.rules.allowedOps, s.to - s.from + 1));
+      const p = this.fixedMenuAnchor() ?? this.segmentAnchor(s.from, s.to);
+      this.menu.show(p.x, p.y, segmentOptions(this.level.rules.allowedOps, s.to - s.from + 1), this.level.rules.segmentLength);
     } else {
       this.menu.hide();
     }
+  }
+
+  /** Med fast lengde er rammen selve verktøyet, så den må synes tydeligere enn et vanlig utsnitt. */
+  private drawFixedFrame(span: { from: number; to: number } | null): void {
+    this.frameGfx.clear();
+    if (span === null || this.level.rules.segmentLength === undefined) return;
+    const side = this.layout.tile * this.layout.scale;
+    this.frameGfx.lineStyle(4, COLORS.ink, 1);
+    for (const slot of this.layout.slots.slice(span.from, span.to + 1)) {
+      const p = this.screenPoint(slot.x, slot.y);
+      this.frameGfx.strokeRoundedRect(p.x - side / 2, p.y - side / 2, side, side, RADIUS.button);
+    }
+  }
+
+  /** På lave skjermer ville menyen dekket brikkene i rammen; da står den til høyre for brettet. */
+  private fixedMenuAnchor(): { x: number; y: number } | null {
+    if (this.level.rules.segmentLength === undefined || screenHeight(this) >= INTRO_COMPACT_BELOW) return null;
+    const p = this.screenPoint(this.layout.width, this.layout.height / 2);
+    return { x: p.x + 100, y: p.y };
   }
 
   private syncDrag(s: GestureState): void {
@@ -1164,6 +1189,11 @@ export class BoardScene extends Phaser.Scene {
       this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
       return;
     }
+    if (this.modeKind === 'fastlengde') {
+      this.introSpec = isFastLengdeStart(this.levelId) ? fastLengdeIntro(this.levelId) : null;
+      if (this.introSpec !== null) this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
+      return;
+    }
     if (this.modeKind !== 'campaign') return;
     const spec = introFor(this.levelId);
     if (spec === null) return;
@@ -1187,7 +1217,7 @@ export class BoardScene extends Phaser.Scene {
     if (this.introSpec === null || !introSatisfiedBy(this.introSpec, cmd)) return;
     if (cmd.type === 'rotate' && this.pendingTweens > 0) {
       const id = this.introSpec.id;
-      if (id !== HELP_ID) services(this).store.update((d) => markIntroSeen(d, id));
+      if (id !== HELP_ID && this.modeKind !== 'fastlengde') services(this).store.update((d) => markIntroSeen(d, id));
       this.deferredIntro = true;
     } else this.dismissIntro();
   }
@@ -1196,7 +1226,7 @@ export class BoardScene extends Phaser.Scene {
     const spec = this.introSpec;
     if (spec === null) return;
     this.destroyIntro();
-    if (this.modeKind !== 'sticky' && spec.id !== HELP_ID) services(this).store.update((d) => markIntroSeen(d, spec.id));
+    if (this.modeKind !== 'sticky' && this.modeKind !== 'fastlengde' && spec.id !== HELP_ID) services(this).store.update((d) => markIntroSeen(d, spec.id));
     // Brettflaten vokser igjen; onResize er nøyaktig den omleggingen, tween-opprydding inkludert.
     this.onResize();
   }
@@ -1206,7 +1236,7 @@ export class BoardScene extends Phaser.Scene {
     if (this.intro !== null || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null) return;
     this.machine.reset();
     this.syncGestureVisuals();
-    this.introSpec = helpSpec(this.level.rules.allowedOps);
+    this.introSpec = (this.modeKind === 'fastlengde' ? fastLengdeIntro(this.levelId) : null) ?? helpSpec(this.level.rules.allowedOps);
     this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
     // Brettflaten krymper for panelet; samme omlegging som ved resize.
     this.onResize();
@@ -1222,7 +1252,7 @@ export class BoardScene extends Phaser.Scene {
   private rotationAvailable(): boolean {
     const save = services(this).store.data;
     // Et utsnitt over hele brettet kan aldri roteres med en låst brikke i seg.
-    return this.level.rules.allowedOps.has('rotate') && !this.view.tiles.some((t) => t.locked) && this.intro === null &&
+    return this.level.rules.allowedOps.has('rotate') && this.level.rules.segmentLength === undefined && !this.view.tiles.some((t) => t.locked) && this.intro === null &&
       (save.introsSeen.includes('w2-01') || (save.stars['w2-01']?.stars ?? 0) > 0);
   }
 
@@ -1544,6 +1574,8 @@ export class BoardScene extends Phaser.Scene {
       }
       case 'sticky':
         return { top: moves, topSize: HUD_TOP, bottom: `Sticky ${this.level.n}/3 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: 'Nabobytte · Lenkede par flyttes sammen' };
+      case 'fastlengde':
+        return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/10 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: `${fastLengdeTool(this.level)} · trykk og dra rammen` };
       case 'daily':
         return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules.allowedOps) };
       case 'blitz': {

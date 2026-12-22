@@ -37,7 +37,7 @@ export class ChallengesScene extends Phaser.Scene {
           onClick: () => this.scene.start(entry.scene, entry.scene === SCENE.board ? { mode: 'blitz' } : undefined) });
         makeLabel(this, entry.x, h * 0.43 + 40, entry.description, { size: 11, color: COLORS.inkMuted, font: 'body' });
       }
-      if (import.meta.env.DEV) this.sticky(cx, h * 0.74, 180);
+      if (import.meta.env.DEV) { this.sticky(cx, h * 0.74, 180); this.fastLengde(cx - 200, h * 0.74, 180); }
       makeButton(this, { x: cx, y: h - 43, width: 180, height: 44, label: 'Tilbake', labelSize: 15, accent: COLORS.line,
         onClick: () => this.scene.start(SCENE.menu) });
       return;
@@ -54,9 +54,14 @@ export class ChallengesScene extends Phaser.Scene {
       makeLabel(this, cx, entry.y + 39, entry.description, { size: 11, color: COLORS.inkMuted, font: 'body' })
         .setWordWrapWidth(width, true);
     }
-    if (import.meta.env.DEV) this.sticky(cx, h * 0.785, width);
+    if (import.meta.env.DEV) { this.sticky(cx, h * 0.785, width); this.fastLengde(cx, h * 0.785 + 49, width); }
     makeButton(this, { x: cx, y: h - 43, width: 180, height: 44, label: 'Tilbake', labelSize: 15, accent: COLORS.line,
       onClick: () => this.scene.start(SCENE.menu) });
+  }
+
+  private fastLengde(cx: number, y: number, width: number): void {
+    makeButton(this, { x: cx, y, width, height: 44, label: 'Fast lengde · prøve', labelSize: 14, accent: COLORS.line,
+      onClick: () => this.scene.start(SCENE.board, { mode: 'fastlengde' }) });
   }
 
   private sticky(cx: number, y: number, width: number): void {

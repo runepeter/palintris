@@ -4,7 +4,7 @@ import { BfsSearch } from './solver';
 import type { Hand, Tile } from './tiles';
 
 export interface SolveRequestJson {
-  readonly rules: { readonly allowedOps: readonly OpName[]; readonly minLength: number; readonly maxLength: number };
+  readonly rules: { readonly allowedOps: readonly OpName[]; readonly minLength: number; readonly maxLength: number; readonly segmentLength?: number };
   readonly tiles: readonly Tile[];
   readonly hand: Hand;
   readonly maxMoves: number;
@@ -28,7 +28,7 @@ export interface WorkerLike {
 }
 
 export const toRequestJson = (req: SolveRequest): SolveRequestJson => ({
-  rules: { allowedOps: [...req.rules.allowedOps], minLength: req.rules.minLength, maxLength: req.rules.maxLength },
+  rules: { ...req.rules, allowedOps: [...req.rules.allowedOps] },
   tiles: req.tiles,
   hand: req.hand,
   maxMoves: req.maxMoves,
@@ -38,7 +38,7 @@ export const toRequestJson = (req: SolveRequest): SolveRequestJson => ({
 });
 
 export const fromRequestJson = (j: SolveRequestJson): SolveRequest => ({
-  rules: { allowedOps: new Set(j.rules.allowedOps), minLength: j.rules.minLength, maxLength: j.rules.maxLength },
+  rules: { ...j.rules, allowedOps: new Set(j.rules.allowedOps) },
   tiles: j.tiles,
   hand: j.hand,
   maxMoves: j.maxMoves,

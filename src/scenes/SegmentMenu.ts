@@ -68,7 +68,7 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
   }
 
   /** Viser bare operasjoner brettet støtter, og klemmer menyen innenfor skjermen. */
-  show(x: number, y: number, options: readonly SegmentOption[]): void {
+  show(x: number, y: number, options: readonly SegmentOption[], fixedLength?: number): void {
     const active = new Map(options.map((option) => [option.action, option.enabled]));
     const visible = this.buttons.filter((button) => active.has(button.action));
     this.enabled = new Set(options.filter((option) => option.enabled).map((option) => option.action));
@@ -77,7 +77,8 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
       button.node.setPosition(button.dx, 0).setVisible(true);
       const enabled = active.get(button.action) === true;
       button.node.setAlpha(enabled ? 1 : DIMMED);
-      button.label.setText(button.action === 'mirror' && !enabled ? 'Speil 3+' : BUTTONS.find((b) => b.action === button.action)?.label ?? '');
+      const base = BUTTONS.find((b) => b.action === button.action)?.label ?? '';
+      button.label.setText(button.action === 'mirror' && !enabled ? 'Speil 3+' : fixedLength === undefined ? base : `${base} ${fixedLength}`);
     });
     for (const button of this.buttons) {
       if (!active.has(button.action)) button.node.setVisible(false);

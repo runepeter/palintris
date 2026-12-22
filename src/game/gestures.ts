@@ -45,11 +45,19 @@ export interface GestureEnv {
   canRemove(): boolean;
   /** Om brettet tilbyr rotasjon eller speiling. Utelatt betyr aktivt for eldre kallere. */
   canSegment?(): boolean;
+  /** Fast utsnittslengde. Da flytter et trykk en ramme i stedet for å velge brikke for brikke. */
+  segmentLength?(): number | undefined;
 }
 
 const IDLE: GestureState = { name: 'idle' };
 const hint = (reason: HintReason): Intent => ({ type: 'hint', reason });
 const adjacent = (a: number, b: number): boolean => Math.abs(a - b) === 1;
+
+/** Rammen med fast lengde rundt en brikke, klemt innenfor rekken. */
+export const fixedWindow = (index: number, count: number, length: number): { from: number; to: number } => {
+  const from = Math.max(0, Math.min(count - length, index - Math.floor((length - 1) / 2)));
+  return { from, to: from + length - 1 };
+};
 
 /**
  * Oversetter pekerhendelser til intensjoner. Kjenner ikke geometri: scenen løser
@@ -81,6 +89,8 @@ export class GestureMachine {
       this.state = IDLE;
       return [];
     }
+    const length = this.env.segmentLength?.();
+    if (length !== undefined) return this.fromFixed(evt, length);
     switch (this.state.name) {
       case 'idle':
         return this.fromIdle(evt);
@@ -99,6 +109,21 @@ export class GestureMachine {
       case 'wildArmed':
         return this.fromWildArmed(evt);
     }
+  }
+
+  private fromFixed(evt: PointerEvt, length: number): Intent[] {
+    const s = this.state;
+    const t = evt.target;
+    if (evt.type === 'down' && s.name === 'menu' && t.kind === 'menu') {
+      this.state = IDLE;
+      return [{ type: 'segment', from: s.from, to: s.to, action: t.action }];
+    }
+    if (t.kind === 'tile' && (evt.type === 'down' || (evt.type === 'move' && s.name === 'segment'))) {
+      const { from, to } = fixedWindow(t.index, this.env.count(), length);
+      this.state = { name: 'segment', anchor: from, end: to };
+    } else if (evt.type === 'down') this.state = IDLE;
+    else if (evt.type === 'up' && s.name === 'segment') this.state = { name: 'menu', from: s.anchor, to: s.end };
+    return [];
   }
 
   private segmentHasLocked(from: number, to: number): boolean {
