@@ -36,8 +36,8 @@ const INDEX_TIP = 9;
 
 const isHand = (h: XRHandedness): h is HandId => h === 'left' || h === 'right';
 
-/** WebXR gir null for det som ikke kan spores, selv om typene bare nevner undefined. */
-const tracked = (pose: XRPose | null | undefined): XRPose | null => pose ?? null;
+/** WebXR gir null for det som mangler eller ikke kan spores, selv om typene bare nevner undefined. */
+const known = <T>(value: T | null | undefined): T | null => value ?? null;
 
 const position = (pose: XRPose | null): Vector3 | null =>
   pose === null ? null : new Vector3().setFromMatrixPosition(new Matrix4().fromArray(pose.transform.matrix));
@@ -103,15 +103,17 @@ export class XrInput {
   }
 
   private read(frame: XRFrame, space: XRReferenceSpace, source: XRInputSource, hand: HandId): Pointer | null {
-    const pose = tracked(frame.getPose(source.targetRaySpace, space));
+    const pose = known(frame.getPose(source.targetRaySpace, space));
     if (pose === null) return null;
     const matrix = new Matrix4().fromArray(pose.transform.matrix);
     let joints: Float32Array | null = null;
     let gap = 0;
-    let grasp = source.gripSpace === undefined ? null : position(tracked(frame.getPose(source.gripSpace, space)));
-    if (source.hand !== undefined) {
+    const grip = known(source.gripSpace);
+    const fingers = known(source.hand);
+    let grasp = grip === null ? null : position(known(frame.getPose(grip, space)));
+    if (fingers !== null) {
       const buffer = this.jointBuffers[hand];
-      joints = (frame as PoseFrame).fillPoses?.(source.hand.values(), space, buffer) === true ? buffer : null;
+      joints = (frame as PoseFrame).fillPoses?.(fingers.values(), space, buffer) === true ? buffer : null;
       grasp = null;
       if (joints !== null) {
         const thumb = jointPosition(joints, THUMB_TIP);
