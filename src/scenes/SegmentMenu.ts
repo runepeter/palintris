@@ -77,7 +77,9 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
       button.node.setPosition(button.dx, 0).setVisible(true);
       const enabled = active.get(button.action) === true;
       button.node.setAlpha(enabled ? 1 : DIMMED);
-      const base = BUTTONS.find((b) => b.action === button.action)?.label ?? '';
+      // Rekken går rundt hjørnet, så «venstre» ville pekt feil vei i nederste rad.
+      const base = fixedLength !== undefined && button.action !== 'mirror' ? (button.action === 'rotateLeft' ? 'Mot klokka' : 'Med klokka')
+        : BUTTONS.find((b) => b.action === button.action)?.label ?? '';
       button.label.setText(button.action === 'mirror' && !enabled ? 'Speil 3+' : fixedLength === undefined ? base : `${base} ${fixedLength}`);
     });
     for (const button of this.buttons) {

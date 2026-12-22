@@ -1,4 +1,4 @@
-import { fixedWindow, type GestureEnv, type Intent, type SegmentAction } from './gestures';
+import type { GestureEnv, Intent, SegmentAction } from './gestures';
 
 export type KeyCode =
   | 'ArrowLeft'
@@ -112,7 +112,7 @@ export class KeyboardController {
   private moveFrame(d: -1 | 0 | 1, length: number): KeyIntent[] {
     const seg = this.state.segment;
     const count = this.env.count();
-    const from = seg === null ? fixedWindow(this.state.cursor, count, length).from
+    const from = seg === null ? Math.max(0, Math.min(count - length, this.state.cursor))
       : Math.max(0, Math.min(count - length, seg.anchor + d));
     this.state = { cursor: from, selected: null, segment: { anchor: from, end: from + length - 1 } };
     return [];

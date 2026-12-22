@@ -49,21 +49,22 @@ const canonical = (s: string): string => {
   const code = (t: string): string => { const seen = new Map<string, string>(); return [...t].map((c) => seen.get(c) ?? (seen.set(c, 'ABCDEFGH'.charAt(seen.size)), seen.get(c))).join(''); };
   return [code(s), code([...s].reverse().join(''))].sort()[0] ?? s;
 };
-/** Utenfra og inn: korteste vei til at neste ytre par matcher, uten å bryte parene utenfor. */
+/** Utenfra og inn: korteste vei til at neste ytre par matcher. Alle like korte veier følges, så tallet er beste utfall. */
 const recipe = (start: string, tool: Tool): number => {
-  let s = start;
+  let states = [start];
   let moves = 0;
-  for (let depth = 1; depth <= Math.floor(s.length / 2); depth++) {
-    let edge = [s];
+  for (let depth = 1; depth <= Math.floor(start.length / 2); depth++) {
+    let edge = states;
     const seen = new Set(edge);
-    let hit = edge.find((x) => mismatches(x, depth) === 0);
-    while (hit === undefined && edge.length > 0) {
+    let hits = edge.filter((x) => mismatches(x, depth) === 0);
+    while (hits.length === 0 && edge.length > 0) {
       moves++;
-      edge = edge.flatMap((x) => neighbours(x, tool)).filter((x) => !seen.has(x) && (seen.add(x), true));
-      hit = edge.find((x) => mismatches(x, depth) === 0);
+      edge = [...new Set(edge.flatMap((x) => neighbours(x, tool)))].filter((x) => !seen.has(x));
+      for (const x of edge) seen.add(x);
+      hits = edge.filter((x) => mismatches(x, depth) === 0);
     }
-    if (hit === undefined) return Infinity;
-    s = hit;
+    if (hits.length === 0) return Infinity;
+    states = hits;
   }
   return moves;
 };

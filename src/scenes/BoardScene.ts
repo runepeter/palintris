@@ -27,7 +27,7 @@ import { computeLayout, hitGap, hitTile } from '../game/layout';
 import { BLITZ_NEXT } from '../game/modes/blitz';
 import type { BoardMode, ModeLevel } from '../game/modes/types';
 import { moveAnimationFor, rotationControlsLayout, wholeRotationPath, rotationPoint, type MoveAnimation, type RotationPath } from '../game/moveAnimation';
-import { fastLengdeIntro, fastLengdeTool, isFastLengdeStart } from '../game/modes/fastlengde';
+import { changesNothing, fastLengdeIntro, fastLengdeTool, isFastLengdeStart, movesNeeded } from '../game/modes/fastlengde';
 import { STICKY_LEVELS } from '../game/modes/sticky';
 import type { SessionReject, SessionView } from '../game/session';
 import { BoardSession, type SessionHint } from '../game/session';
@@ -720,6 +720,8 @@ export class BoardScene extends Phaser.Scene {
     const y = p.y / PIXEL_RATIO;
     // Panelet spiser bare sitt eget trykk; et drag som alt er i gang må kunne slippes over det.
     if (type === 'down' && this.intro?.hitPanel(x, y) === true) return;
+    // Med fast lengde blir tastaturrammen stående; en musebevegelse skal ikke gjøre den usynlig.
+    if (type === 'move' && this.keyboardActive && this.level.rules.segmentLength !== undefined) return;
     const handOff = this.keyboardActive;
     this.keyboardActive = false;
     // Pekeren tar over markeringen fra tastaturet, ellers blir tastaturets valg stående usynlig
@@ -806,6 +808,7 @@ export class BoardScene extends Phaser.Scene {
       case 'swap':
         return 'Bytter naboer';
       case 'rotate':
+        if (this.level.rules.segmentLength !== undefined) return cmd.dir === 'left' ? '⟲ Mot klokka' : 'Med klokka ⟳';
         return cmd.dir === 'left' ? '⟲ Roterer mot venstre' : 'Roterer mot høyre ⟳';
       case 'mirror':
         return '⇋ Speiler segmentet';
@@ -827,6 +830,11 @@ export class BoardScene extends Phaser.Scene {
       const cmd = intentToCommand(intent, this.view.tiles);
       if (cmd === null) continue;
       const at = this.intentPoint(intent);
+      if (this.modeKind === 'fastlengde' && cmd.type !== 'undo' && cmd.type !== 'reset' && changesNothing(this.level.rules, this.view, cmd)) {
+        this.showHint('segmentLength', at ?? undefined, 'Ingen endring · trekket er gratis');
+        audio.playError();
+        continue;
+      }
       const r = this.dispatch(cmd);
       if (!r.ok) {
         const message = r.reason === 'notAllowed'
@@ -912,7 +920,7 @@ export class BoardScene extends Phaser.Scene {
   /** Med fast lengde er rammen selve verktøyet, så den må synes tydeligere enn et vanlig utsnitt. */
   private drawFixedFrame(span: { from: number; to: number } | null): void {
     this.frameGfx.clear();
-    if (span === null || this.level.rules.segmentLength === undefined) return;
+    if (span === null || this.view.solved || this.level.rules.segmentLength === undefined) return;
     const side = this.layout.tile * this.layout.scale;
     this.frameGfx.lineStyle(4, COLORS.ink, 1);
     for (const slot of this.layout.slots.slice(span.from, span.to + 1)) {
@@ -921,11 +929,30 @@ export class BoardScene extends Phaser.Scene {
     }
   }
 
-  /** På lave skjermer ville menyen dekket brikkene i rammen; da står den til høyre for brettet. */
+  /** Brikkenes ytterkanter på skjermen; layoutet selv dekker hele brettflaten. */
+  private tileEdges(): { top: number; bottom: number; left: number; right: number } {
+    const half = this.layout.tile * this.layout.scale / 2;
+    const points = this.layout.slots.map((slot) => this.screenPoint(slot.x, slot.y));
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    return { top: Math.min(...ys) - half, bottom: Math.max(...ys) + half, left: Math.min(...xs) - half, right: Math.max(...xs) + half };
+  }
+
+  private lowLandscape(): boolean {
+    return screenHeight(this) < INTRO_COMPACT_BELOW && screenWidth(this) > screenHeight(this) * 1.25;
+  }
+
+  /** Menyen skal ikke dekke brikkene man sammenligner: under brettet, eller til høyre i lavt liggende format. */
   private fixedMenuAnchor(): { x: number; y: number } | null {
-    if (this.level.rules.segmentLength === undefined || screenHeight(this) >= INTRO_COMPACT_BELOW) return null;
-    const p = this.screenPoint(this.layout.width, this.layout.height / 2);
-    return { x: p.x + 100, y: p.y };
+    if (this.level.rules.segmentLength === undefined) return null;
+    if (this.lowLandscape()) {
+      const edges = this.tileEdges();
+      return { x: edges.right + 100, y: (edges.top + edges.bottom) / 2 };
+    }
+    // Intropanelet ligger rett under brettet og spiser trykk.
+    if (this.intro !== null) return null;
+    const edges = this.tileEdges();
+    return { x: (edges.left + edges.right) / 2, y: edges.bottom + 34 };
   }
 
   private syncDrag(s: GestureState): void {
@@ -1077,16 +1104,27 @@ export class BoardScene extends Phaser.Scene {
       feedback.destroy();
     }
     if (this.banner !== null) return;
+    const needed = this.modeKind === 'fastlengde' ? movesNeeded(this.level.rules, this.view) : null;
     const w = Math.min(contentWidth(this) - SPACE.xl, BANNER_W);
     const g = this.add.graphics();
     g.fillStyle(COLORS.panel, 1);
     g.fillRoundedRect(-w / 2, -BANNER_H / 2, w, BANNER_H, RADIUS.panel);
     g.lineStyle(3, COLORS.danger, 1);
     g.strokeRoundedRect(-w / 2, -BANNER_H / 2, w, BANNER_H, RADIUS.panel);
-    const title = makeLabel(this, 0, -SPACE.md, 'Ingen vei videre herfra', { size: 20, color: COLORS.danger, bold: true });
-    const sub = makeLabel(this, 0, SPACE.lg, this.modeKind === 'expedition' ? 'Ofre ett liv for å prøve rommet igjen' : 'Angre eller start på nytt', { size: 15, color: COLORS.inkMuted, font: 'body' });
+    const title = makeLabel(this, 0, -SPACE.md, needed === null ? 'Ingen vei videre herfra' : 'For få trekk igjen', { size: 20, color: COLORS.danger, bold: true });
+    const sub = makeLabel(this, 0, SPACE.lg, needed !== null ? `Trenger minst ${needed}, har ${this.view.budgetLeft}. Angre eller start på nytt` : this.modeKind === 'expedition' ? 'Ofre ett liv for å prøve rommet igjen' : 'Angre eller start på nytt', { size: 15, color: COLORS.inkMuted, font: 'body' });
     const x = contentLeft(this) + contentWidth(this) / 2;
     this.banner = this.add.container(x, HUD_HEIGHT + SPACE.xl + BANNER_H / 2, [g, title, sub]).setDepth(25);
+    if (this.modeKind !== 'fastlengde') return;
+    // Brettet skal kunne studeres før Angre: ved siden av i lavt liggende format, ellers i luften over.
+    const edges = this.tileEdges();
+    if (this.lowLandscape()) {
+      const room = edges.left;
+      this.banner.setPosition(room / 2, (edges.top + edges.bottom) / 2).setScale(Math.min(1, (room - SPACE.lg) / w));
+    } else {
+      const room = edges.top - HUD_HEIGHT;
+      this.banner.setPosition(x, HUD_HEIGHT + room / 2).setScale(Math.min(1, (room - SPACE.sm) / BANNER_H));
+    }
   }
 
   private hideBanner(): void {

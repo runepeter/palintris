@@ -6,7 +6,7 @@ import { solve } from '../../core/solver';
 import type { GestureEnv, PointerEvt, Target } from '../gestures';
 import { fixedWindow, GestureMachine } from '../gestures';
 import { KeyboardController } from '../keyboard';
-import { FastLengdeMode, FAST_LENGDE_LEVELS } from '../modes/fastlengde';
+import { changesNothing, FastLengdeMode, FAST_LENGDE_LEVELS, movesNeeded } from '../modes/fastlengde';
 
 const env = (count: number, length: number): GestureEnv => ({
   count: () => count, isLocked: () => false, hasWild: () => false, canRemove: () => false, canSegment: () => true, segmentLength: () => length,
@@ -60,6 +60,16 @@ describe('ramme med fast lengde', () => {
     expect(press('KeyW')).toEqual([{ type: 'segment', from: 2, to: 5, action: 'mirror' }]);
     expect(press('KeyW')).toEqual([{ type: 'segment', from: 2, to: 5, action: 'mirror' }]);
   });
+
+  it('Escape flytter ikke rammen', () => {
+    const k = new KeyboardController(env(8, 4));
+    const press = (code: 'ArrowRight' | 'Escape' | 'Space'): unknown => k.handle({ code, shift: false });
+    for (let i = 0; i < 4; i++) press('ArrowRight');
+    expect(k.state.segment).toEqual({ anchor: 3, end: 6 });
+    press('Escape');
+    press('Space');
+    expect(k.state.segment).toEqual({ anchor: 3, end: 6 });
+  });
 });
 
 describe('prøvebrettene', () => {
@@ -94,6 +104,20 @@ describe('prøvebrettene', () => {
       moves.push(res.firstMove);
     }
     expect(moves).toHaveLength(level.target);
+  });
+
+  it('kjenner igjen trekk som ikke endrer brettet', () => {
+    const level = mode.load('fast-01');
+    if (level === null) throw new Error('fast-01');
+    expect(changesNothing(level.rules, level, { type: 'mirror', from: 1, to: 4 })).toBe(true);
+    expect(changesNothing(level.rules, level, { type: 'mirror', from: 2, to: 5 })).toBe(false);
+    expect(changesNothing(level.rules, level, { type: 'mirror', from: 0, to: 2 })).toBe(false);
+  });
+
+  it('regner ut hvor mange trekk som trengs', () => {
+    const level = mode.load('fast-05');
+    if (level === null) throw new Error('fast-05');
+    expect(movesNeeded(level.rules, level)).toBe(5);
   });
 
   it('går videre til neste brett og stopper etter det siste', () => {

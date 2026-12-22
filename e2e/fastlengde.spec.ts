@@ -75,8 +75,12 @@ test('rammen følger fingeren, og Angre og Nullstill gjenoppretter brettet', asy
 });
 
 test('tastaturet løser første brett, og ingenting lagres', async ({ page }) => {
-  await open(page, 'fast-01');
+  await page.goto('/?mode=fastlengde&level=fast-01');
+  await page.waitForFunction(() => window.__palintris?.levelId === 'fast-01');
+  expect(await hook(page).introVisible()).toBe(true);
   const before = await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY);
+  await dismissIntroIfVisible(page);
+  await hook(page).waitIdle();
   let from: number | null = null;
   for (let i = 0; i < 2; i++) {
     const move = await nextMove(page, 'fast-01');
@@ -127,5 +131,44 @@ for (const [width, height] of [[360, 640], [390, 844], [844, 390]] as const) {
     await openChallenges(page);
     await page.waitForTimeout(300);
     await shot('utfordringer');
+  });
+}
+
+test('et trekk uten virkning er gratis', async ({ page }) => {
+  await open(page, 'fast-01');
+  await play(page, { type: 'mirror', from: 1, to: 4 });
+  await page.waitForTimeout(100);
+  expect((await hook(page).view()).movesUsed).toBe(0);
+});
+
+for (const [width, height] of [[375, 553], [360, 640], [390, 844], [844, 390]] as const) {
+  test(`menyen dekker ingen brikker, og blindvei kan angres på ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const id of ['fast-05', 'fast-10']) {
+      await open(page, id);
+      const h = hook(page);
+      for (const i of [0, 3, 7]) {
+        await tap(page, await h.slot(i));
+        await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
+        const { slots, tile } = await h.screenLayout();
+        for (const b of (await h.menu()) ?? []) expect(b.y + 25, `${id} ramme ${i} over hånden`).toBeLessThanOrEqual(height - 120);
+        for (const b of (await h.menu()) ?? []) for (const slot of slots) {
+          expect(Math.abs(b.x - slot.x) >= 39 + tile / 2 || Math.abs(b.y - slot.y) >= 25 + tile / 2, `${id} ramme ${i}`).toBe(true);
+        }
+      }
+    }
+    await open(page, 'fast-05');
+    const h = hook(page);
+    for (let i = 0; i < 9 && !(await h.bannerVisible()); i++) {
+      await play(page, { type: 'mirror', from: i % 2 === 0 ? 0 : 3, to: i % 2 === 0 ? 3 : 6 });
+      await h.waitIdle();
+      await page.waitForTimeout(150);
+    }
+    expect(await h.bannerVisible()).toBe(true);
+    await page.screenshot({ path: `test-results/fast-${width}-blindvei.png` });
+    const used = (await h.view()).movesUsed;
+    await tap(page, (await h.zones()).undo);
+    await h.waitIdle();
+    expect((await h.view()).movesUsed).toBe(used - 1);
   });
 }

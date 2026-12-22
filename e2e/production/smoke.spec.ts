@@ -46,6 +46,18 @@ test('produksjonsbygget starter, løser første speil og beholder fremgangen', a
   expect(external).toEqual([]);
 });
 
+test('prototypen kan ikke åpnes i produksjon', async ({ page }) => {
+  await page.goto('/?mode=fastlengde&level=fast-01');
+  await expect(page.getByRole('status')).toBeHidden();
+  await nextFrame(page);
+  await click(page, 195, 574);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as SaveData).stars?.['w1-01']?.stars, SAVE_KEY)).toBe(3);
+});
+
 test('produksjonsbygget åpner også når nettleseren blokkerer lokal lagring', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
