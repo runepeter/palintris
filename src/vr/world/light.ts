@@ -3,6 +3,8 @@ import { clamp01, mix, rgb, smoothstep, type Rgb } from './noise';
 
 /** Meter. Gulvet spilleren står på er y = 0. */
 export const WATER = -0.42;
+/** Øyehøyden bakte bilder er laget for. Sittende og stående er nær nok på rolig vann. */
+export const EYE = 1.35;
 export const PORTAL = { x: 0, y: 2.75, z: -9.5, inner: 1.75, outer: 2.4 } as const;
 
 interface Lamp {
@@ -63,7 +65,7 @@ export class Light {
     for (const c of [0, 1, 2] as const) light[c] = (BOUNCE[c] + (SKYLIGHT[c] - BOUNCE[c]) * up) * occlusion + MOONLIGHT[c] * moon * (0.4 + 0.6 * occlusion);
     for (const { at, color, reach } of this.lamps) {
       const [dx, dy, dz] = [at[0] - p.x, at[1] - p.y, at[2] - p.z];
-      const d = Math.hypot(dx, dy, dz);
+      const d = Math.max(0.001, Math.hypot(dx, dy, dz));
       if (d > reach) continue;
       const power = (0.25 + 0.75 * facing(dx / d, dy / d, dz / d)) * (1 - d / reach) ** 2;
       for (const c of [0, 1, 2] as const) light[c] += color[c] * power * 1.6;

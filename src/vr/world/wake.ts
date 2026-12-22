@@ -3,6 +3,8 @@ const FADE = 2.2;
 /** Meter i sekundet. Lyset når himmelen bak spilleren etter et par sekunder. */
 const SPREAD = 11;
 const EVERYWHERE = 400;
+/** Så svakt at det ikke synes når lyset trekkes helt tilbake, klart for neste bølge. */
+const UNSEEN = 0.02;
 
 /** Hvor våken verdenen er, 0–1, og hvor langt lyset har nådd fra portalen. */
 export class Wake {
@@ -17,6 +19,6 @@ export class Wake {
     if (Math.abs(goal - this.level) < 0.002) this.level = goal;
     if (this.reducedMotion) this.reach = EVERYWHERE;
     else if (solved) this.reach = Math.min(EVERYWHERE, this.reach + SPREAD * dt * (1 + this.reach / 12));
-    else if (this.level === 0) this.reach = 0;
+    else if (this.level < UNSEEN) this.reach = 0;
   }
 }

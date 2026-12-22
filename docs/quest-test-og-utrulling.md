@@ -1,7 +1,7 @@
 # Palintris VR: test og utrulling
 
 Skrevet 22.12.2026. Kildene er lest samme dag; datoen etter hver lenke er sidens egen.
-**Ikke prøvd på ekte Quest 2 ennå.** Alt under «På brillene» er oppskrift, ikke resultat.
+Sir har prøvd klienten på en ekte Quest 2 over USB, og målte 90 bilder/s med verdenen på plass. Resten av tabellen under er ikke gått gjennom punkt for punkt.
 
 ## På Mac
 

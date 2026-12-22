@@ -1,4 +1,4 @@
-import { HORIZON, MOON, WATER } from './light';
+import { EYE, HORIZON, MOON, WATER } from './light';
 
 const vec3 = (v: readonly number[]): string => `vec3(${v.map((x) => x.toFixed(4)).join(',')})`;
 
@@ -29,11 +29,14 @@ const vec3 MOON = ${vec3(MOON)};
 void main() {
   vec3 d = normalize(vDir);
   float up = max(d.y, 0.);
-  float facing = pow(-d.z / max(1e-4, length(d.xz)) * .5 + .5, 3.);
+  // pow() med negativt grunntall er udefinert i GLSL og kan gi svarte flater på brillene.
+  float facing = clamp(-d.z / max(1e-4, length(d.xz)) * .5 + .5, 0., 1.);
+  facing *= facing * facing;
   vec3 horizon = mix(${vec3(HORIZON.back)}, ${vec3(HORIZON.front)}, facing);
   vec3 c = mix(horizon, vec3(.045, .17, .245), smoothstep(0., .3, up));
   c = mix(c, vec3(.018, .062, .115), smoothstep(.2, .85, up));
-  float band = exp(-pow(dot(d, normalize(vec3(.55, .35, .75))) * 3.2, 2.));
+  float across = dot(d, normalize(vec3(.55, .35, .75))) * 3.2;
+  float band = exp(-across * across);
   float dust = fbm(d * 3.1 + 4.);
   c += band * smoothstep(.3, .8, dust) * vec3(.10, .19, .24);
   c += smoothstep(.45, .85, fbm(d * 2.2 + 11.)) * vec3(.09, .06, .20);
@@ -142,7 +145,7 @@ void main() {
   float steep = -v.y;
   // Bølger strekker speilbildet mest i høyden, slik det gjør på en rolig sjø.
   vec4 seen = textureCube(uMirror, v + vec3(ripple.x * .05, ripple.y * .16 * (.35 + steep), ripple.y * .03));
-  float mirror = .3 + .7 * pow(1. - steep, 2.5);
+  float mirror = .3 + .7 * pow(clamp(1. - steep, 0., 1.), 2.5);
   vec3 deep = vec3(.012, .075, .095) + ripple.x * vec3(.01, .035, .04);
   vec3 c = mix(deep, seen.rgb, mirror);
   c += seen.a * uWake * mirror * ${WAKE_COLOR} * .75;
@@ -169,7 +172,13 @@ const float DEPTH = 16., SEAT = 9.5;
 void main() {
   // Bildet ligger langt bak ringen. Flytter hodet seg, ser en lenger inn, som gjennom et vindu.
   vec2 hit = vAt * uRadius + vView.xy / max(.1, -vView.z) * DEPTH;
-  vec2 seated = vec2(0., uCentre.y - 1.35) * DEPTH / SEAT;
+#ifdef CAPTURE
+  // Speilbildet ses fra øyets speiling under vannet. Uten dette havner motivet utenfor bildet.
+  const float EYE = ${(2 * WATER - EYE).toFixed(3)};
+#else
+  const float EYE = ${EYE.toFixed(3)};
+#endif
+  vec2 seated = vec2(0., uCentre.y - EYE) * DEPTH / SEAT;
   vec2 at = (hit - seated) / (uRadius * (SEAT + DEPTH) / SEAT * 1.1);
   vec2 drift = texture2D(uPattern, vAt * .22 + uTime * .008).ba - .5;
   vec3 c = texture2D(uBeyond, at * .5 + .5 + drift * .018).rgb;

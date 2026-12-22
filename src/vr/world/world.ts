@@ -3,7 +3,7 @@ import {
   Group, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, Points, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, SphereGeometry,
   Vector3, Vector4, WebGLCubeRenderTarget, ZeroFactor, type IUniform, type Object3D, type Texture, type WebGLRenderer,
 } from 'three';
-import { PORTAL, WATER } from './light';
+import { EYE, PORTAL, WATER } from './light';
 import { fbm, random } from './noise';
 import { buildScenery, type Glimmer } from './scenery';
 import { GLIMMER, PORTAL_VIEW, SKY, SKY_BAKE, SURFACE, WATER_SURFACE } from './shaders';
@@ -11,8 +11,6 @@ import { Wake } from './wake';
 
 const SKY_SIZE = 1024;
 const MIRROR_SIZE = 512;
-/** Øyehøyde der speilbildet i vannet bakes. Sittende og stående er nær nok på rolig vann. */
-const EYE = 1.35;
 const STARS = 1500;
 
 /** Speilets indre i webspillets bakgrunn, så portalen åpner seg mot stedet Sir kjenner. */

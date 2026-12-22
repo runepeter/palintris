@@ -59,6 +59,21 @@ describe('oppvåkningen', () => {
     expect(wake).toMatchObject({ level: 0, reach: 0 });
   });
 
+  it('sender en ny lysbølge også når neste brett løses raskt, uten at lyset hopper', () => {
+    const wake = new Wake(false);
+    run(wake, true, 5);
+    let before = wake.level;
+    while (wake.reach > 0) {
+      before = wake.level;
+      wake.step(false, 1 / 90);
+    }
+    expect(before).toBeLessThan(0.025);
+    run(wake, true, 5);
+    run(wake, false, 3);
+    run(wake, true, 0.2);
+    expect(wake.reach).toBeLessThan(5);
+  });
+
   it('har ingen lysbølge ved redusert bevegelse, men toner fortsatt mykt', () => {
     const wake = new Wake(true);
     wake.step(true, 1 / 90);

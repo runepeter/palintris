@@ -119,4 +119,4 @@ Webspillet sammenlignes ved å bygge før og etter og sammenligne filene i `dist
 - Done 1–6 er oppfylt i emulatoren. Sir har spilt på en ekte Quest 2 og er fornøyd med avstand, fysikk og følelse. Bildefrekvensen der er ikke notert.
 - Målt i emulert VR på første brett med kontrollere, begge øyne til sammen: 34 → 42 tegnekall og 4 000 → 130 000 trekanter da verdenen kom. Verdenen er seks tegnekall per øye. Bildefrekvensen på Mac sier ikke noe om Quest 2.
 - Emulatoren avdekket at gripepunktet flytter seg når fingrene åpnes. Grepet fryses derfor idet knipet løsner.
-- Verdenen rundt spilleren er bygget og sett i emulatoren, men ikke prøvd på brillene. Neste steg er Sirs prøve, se [oppskriften](quest-test-og-utrulling.md).
+- Sir har prøvd verdenen rundt spilleren på en ekte Quest 2 og målte 90 bilder/s. Teksten flimret litt; det er rettet, men ikke bekreftet på brillene.
