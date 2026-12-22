@@ -44,7 +44,7 @@ Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
 | Se etter | Godt nok | Hvis ikke |
 |---|---|---|
 | Bildefrekvens under spill i 2 min | 90, tregeste under 22 ms | senk til 72 eller kutt grafikk |
-| Plass til armene med steinene 85 cm unna | hendene går ikke inn i steinene, og strålen treffer lett | juster `DISTANCE` i `src/vr/arc.ts` |
+| Plass til armene med steinene 105 cm unna | hendene går ikke inn i steinene, og strålen treffer lett | juster `DISTANCE` i `src/vr/arc.ts` |
 | Armer etter 5 min med steinene i øyehøyde | ikke slitne | senk raden litt |
 | Gnister, vibrasjon og seier | motiverer uten å forstyrre | mer eller mindre |
 | Rekkevidde sittende | strålen når ytterste stein uten å lene seg | mindre bue |

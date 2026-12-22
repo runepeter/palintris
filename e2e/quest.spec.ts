@@ -92,10 +92,10 @@ const perform = async (page: Page, mode: Mode, move: MoveCommand): Promise<void>
   await grip(page, mode, 'right', true);
   expect(await page.evaluate(() => window.__palintrisVr!.held())).toBe(2);
   if (move.type === 'mirror') {
-    await moveHand(page, mode, 'left', { ...a, y: a.y + 0.11 });
-    await moveHand(page, mode, 'right', { ...b, y: b.y - 0.11 });
+    await moveHand(page, mode, 'left', { ...a, y: a.y + 0.14 });
+    await moveHand(page, mode, 'right', { ...b, y: b.y - 0.14 });
   } else {
-    const dx = move.dir === 'left' ? -0.1 : 0.1;
+    const dx = move.dir === 'left' ? -0.12 : 0.12;
     await moveHand(page, mode, 'left', { ...a, x: a.x + dx });
     await moveHand(page, mode, 'right', { ...b, x: b.x + dx });
   }
@@ -148,7 +148,7 @@ test('steinene står så langt unna at armene får plass', async ({ page }) => {
   });
   for (let i = 0; i < (await call.view(page)).tiles.length; i++) {
     const at = await call.slot(page, i);
-    expect(Math.hypot(at.x - head.x, at.z - head.z)).toBeCloseTo(0.85, 2);
+    expect(Math.hypot(at.x - head.x, at.z - head.z)).toBeCloseTo(1.05, 2);
   }
 });
 
