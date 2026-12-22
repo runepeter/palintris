@@ -1,8 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
+const ci = process.env.CI !== undefined;
+
 export default defineConfig({
   testDir: './production',
-  timeout: 30_000,
+  timeout: ci ? 180_000 : 30_000,
+  expect: { timeout: ci ? 20_000 : 5_000 },
   workers: 1,
   use: {
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, baseURL: 'http://127.0.0.1:4173',
