@@ -13,7 +13,7 @@ test('resultatet fortsetter fra sentrert knapp på desktop', async ({ page }) =>
   await tap(page, await h.slot(3));
   await page.waitForFunction(() => window.__palintris === undefined);
   await page.mouse.click(720, 594);
-  await page.waitForFunction(() => window.__palintris?.levelId === 'w1-02', undefined, { timeout: 5000 });
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w1-02');
 });
 
 test('smale innstillingsknapper har minst 44 pikslers treffhøyde', async ({ page }) => {

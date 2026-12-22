@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY, type SaveData } from '../src/core/storage';
-import { dismissIntroIfVisible, drag, hook, tap } from './helpers';
+import { dismissIntroIfVisible, drag, hook, pauseClock, tap } from './helpers';
 import { startJourney } from './menu-navigation';
 
 const saved = (page: Page): Promise<SaveData> => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}') as SaveData, SAVE_KEY);
@@ -48,7 +48,7 @@ test('reload etter trekk beholder ett nøytralt avbrutt førsteforsøk', async (
 test('intro og skjult fane teller ikke, synlig tenketid før første trekk teller', async ({ page }) => {
   await page.clock.install();
   await enter(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   await page.clock.runFor(3000);
   expect((await saved(page)).campaign?.firstAttempts['w1-01']?.activeMs).toBe(0);
   await dismissIntroIfVisible(page);
@@ -157,7 +157,7 @@ test('segmentvalg teller mens pause og trekkanimasjon står stille; pagehide lag
   await startJourney(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'w2-02');
   const h = hook(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await pauseClock(page, 100);
   await page.clock.runFor(100);
   await tap(page, await h.slot(0));
   await tap(page, await h.slot(2));
@@ -188,7 +188,7 @@ test('menyavslutning lagrer kort tenketid; seiersanimasjonen endrer ikke forsøk
   await enter(page);
   await dismissIntroIfVisible(page);
   const h = hook(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await pauseClock(page, 100);
   await page.clock.runFor(350);
   const beforeExit = await h.clockMs();
   expect(beforeExit).toBeGreaterThan(200);

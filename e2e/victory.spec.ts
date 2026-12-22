@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
-import { dismissIntroIfVisible, hook, tap } from './helpers';
+import { dismissIntroIfVisible, hook, pauseClock, tap } from './helpers';
 import { startJourney } from './menu-navigation';
 
 // Phaser må få rendere mellom målepunktene; veggklokken avhenger av CI-maskinens GPU.
@@ -18,7 +18,7 @@ test('seieren viser speilet og sletter brikkene før resultatet', async ({ page 
   const h = hook(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-01');
   await dismissIntroIfVisible(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   await tap(page, await h.slot(2));
   await tap(page, await h.slot(3));
   await page.clock.runFor(1000);
@@ -58,15 +58,17 @@ test('redusert bevegelse toner ut uten å krympe brikkene', async ({ page }) => 
   const save = defaultSave();
   save.settings.reducedMotion = true;
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: SAVE_KEY, value: JSON.stringify(save) });
+  await page.clock.install();
   await page.goto('/?level=w1-01');
   const h = hook(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-01');
   await dismissIntroIfVisible(page);
+  await pauseClock(page);
   await tap(page, await h.slot(2));
   await tap(page, await h.slot(3));
-  await page.waitForFunction(() => window.__palintris?.renderedTiles().some((t) => t.alpha < 1 && t.alpha > 0));
+  await advanceUntil(page, () => window.__palintris?.renderedTiles().some((t) => t.alpha < 1 && t.alpha > 0) === true);
   expect(await page.evaluate(() => window.__palintris?.renderedTiles().every((t) => t.scaleY === 1))).toBe(true);
-  await page.waitForFunction(() => window.__palintris === undefined);
+  await advanceUntil(page, () => window.__palintris === undefined);
 });
 
 test('tydelige trekk av gir en kortere seierssekvens', async ({ page }) => {
@@ -78,7 +80,7 @@ test('tydelige trekk av gir en kortere seierssekvens', async ({ page }) => {
   const h = hook(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-01');
   await dismissIntroIfVisible(page);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await pauseClock(page);
   await tap(page, await h.slot(2));
   await tap(page, await h.slot(3));
   expect((await h.view()).solved).toBe(true);

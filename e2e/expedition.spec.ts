@@ -105,7 +105,7 @@ const solveCurrent = async (page: Page): Promise<void> => {
 };
 
 test('ni rom, fire relikvier og seier via ekte spillkontroller', async ({ page }, testInfo) => {
-  test.setTimeout(120000);
+  test.slow();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.install();
