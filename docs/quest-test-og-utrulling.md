@@ -47,6 +47,7 @@ Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
 | Plass til armene med steinene 105 cm unna | hendene går ikke inn i steinene, og strålen treffer lett | juster `DISTANCE` i `src/vr/arc.ts` |
 | Armer etter 5 min med steinene i øyehøyde | ikke slitne | senk raden litt |
 | Gnister, vibrasjon og seier | motiverer uten å forstyrre | mer eller mindre |
+| Fysikken: fall, hopp, snurr og dytt | føles levende, og steinen følger hånden uten merkbar forsinkelse | juster tallene i `src/vr/motion.ts` |
 | Rekkevidde sittende | strålen når ytterste stein uten å lene seg | mindre bue |
 | Steiner og tekst | leses uten å lene seg frem | større |
 | Bytt med kontroller, så med hender | riktig stein 9 av 10 ganger | større gripesone |

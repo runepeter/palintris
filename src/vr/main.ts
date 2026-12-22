@@ -101,6 +101,7 @@ const start = async (): Promise<void> => {
   const play = (cmd: Command, hand: HandId | null = null): void => {
     if (!game.play(cmd)) {
       audio.playError();
+      table.shake(cmd);
       if (hand !== null) xr.pulse(hand, 0.8, 90);
       return;
     }

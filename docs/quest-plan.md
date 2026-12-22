@@ -53,6 +53,7 @@ Spilleren sitter midt foran en bue av edelstener utenfor armlengdes avstand. Mid
 - **Komfort:** sittende, ingen kunstig bevegelse, alt innen ca. ±55°. Bordet stilles etter hodehøyden, og «Sentrer» flytter det.
 - **Lesbarhet:** Knapt 19 cm steiner på 105 cm avstand (ca. 10°). De krymper først når rekken har mer enn ti steiner. Tekst minst 1°.
 - **Respons:** hvert trekk gir gnister og vibrasjon. Nye par tenner buen, speiling gir ekstra gnister, og seier tenner parene utenfra og inn før stjernene kommer.
+- **Fysikk:** steinene har fjær, tyngde og sprett (`src/vr/motion.ts`). De faller inn på brettet, hopper over hverandre, snur seg i en speiling og dytter naboene når de lander. Avviste trekk rister. Det er bare utseende: treff og regler bruker plassene i buen.
 - **Fargeblindhet:** hver stein har farge, form og bokstav, alltid på.
 - **Redusert bevegelse** følger `prefers-reduced-motion`. VR-klienten får eget domene og kan ikke lese webspillets innstilling.
 - **Ingen låsing til dagens verktøyregler:** VR-laget sender bare kommandoer og viser svaret fra kjernen. Kommer fast lengde, må gestlaget utvides: prototypen flytter en ramme i stedet for å velge to ender.

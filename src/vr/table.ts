@@ -4,7 +4,9 @@ import {
   SRGBColorSpace, TextureLoader, TubeGeometry, Vector3, type CanvasTexture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { matches } from '../core/palindrome';
+import type { Command } from '../core/commands';
 import { applyMove } from '../core/step';
 import type { SegmentAction } from '../game/gestures';
 import { segmentOptions } from '../game/operations';
@@ -13,6 +15,7 @@ import { COLORS, symbolColor } from '../theme/theme';
 import { RADIUS, SCALE, slotPose, TILE, tileFor, type ArcPoint } from './arc';
 import type { Landing, QuestGame, Reward } from './game';
 import type { BoardGestures } from './gestures';
+import { StoneBody } from './motion';
 import { Sparks } from './sparks';
 import { TextSurface, type TextLine } from './textures';
 
@@ -25,7 +28,10 @@ const LEAN = -0.15;
 /** Sekunder. Parene tennes utenfra og inn, og «Neste» kan trykkes hele tiden. */
 const PAIR_DELAY = 0.22;
 const SWEEP = 0.35;
-const HOP = 0.45;
+/** Par som lyste fra før, feires ikke. */
+const ALREADY_LIT = 1;
+const DROP_HEIGHT = 0.3;
+const DROP_DELAY = 0.06;
 const STAR_DELAY = 0.3;
 
 interface Button {
@@ -38,6 +44,8 @@ interface Stone {
   readonly group: Group;
   readonly body: Mesh<BufferGeometry, MeshStandardMaterial>;
   readonly face: Mesh<BufferGeometry, MeshBasicMaterial>;
+  readonly motion: StoneBody;
+  slot: number;
 }
 
 const WHITE = new Color(COLORS.white);
@@ -78,7 +86,7 @@ export class Table {
   private readonly meter = new TextSurface(640, 48, COLORS.background);
   private readonly meterMesh = new Mesh(new PlaneGeometry(0.6, 0.045), new MeshBasicMaterial({ map: this.meter.texture, transparent: true }));
   private readonly stoneGeometry = new RoundedBoxGeometry(TILE, TILE, 0.022, 2, 0.008);
-  private readonly faceGeometry = new PlaneGeometry(TILE * 0.98, TILE * 0.98);
+  private readonly faceGeometry = this.makeFaces();
   private readonly faceMaterials: ReadonlyMap<string, MeshBasicMaterial>;
   private levelKey = '';
 
@@ -109,7 +117,6 @@ export class Table {
   update(game: QuestGame, gestures: BoardGestures, hover: ReadonlySet<number>, hoverButton: ReadonlySet<ButtonId>, dt: number, meter: string): void {
     const { tiles, solved } = game.view;
     const levelKey = game.level.id;
-    const snap = this.reducedMotion || levelKey !== this.levelKey;
     if (levelKey !== this.levelKey) {
       for (const stone of this.stones.values()) {
         stone.group.visible = false;
@@ -123,33 +130,47 @@ export class Table {
     this.shelf.position.y = -size / 2 - 0.012;
     this.advanceLinks(game, dt);
     this.wonFor = solved ? this.wonFor + dt : 0;
-    const ease = snap ? 1 : 1 - Math.exp(-dt * 16);
     const { preview, pending, selection } = gestures;
     const legal = pending === null ? null : applyMove(game.level.rules, { ...game.view, nextId: tiles.length }, pending);
     const offsets = this.carryOffsets(gestures, tiles.length);
+    const { landed } = game;
+    const fresh = landed !== this.landed ? landed : null;
+    this.landed = landed;
 
     tiles.forEach((tile, i) => {
-      const stone = this.stones.get(tile.id) ?? this.addStone(tile.id, tile.symbol);
+      const stone = this.stones.get(tile.id) ?? this.addStone(tile.id, tile.symbol, i, tiles.length);
       const offset = offsets.get(i);
       // En nabo som må vike, viser hvor den havner før spilleren slipper.
       const shown = preview?.kind === 'swap' && offset === undefined && legal?.ok === true
         ? legal.value.tiles.findIndex((t) => t.id === tile.id) : i;
       const home = slotPose(shown, tiles.length);
-      const angle = home.angle + (offset?.along ?? 0) / RADIUS;
-      const radius = RADIUS + (offset?.depth ?? 0) - (offset === undefined ? 0 : 0.03);
-      const since = this.lit[Math.min(i, tiles.length - 1 - i)] ?? this.lit[this.lit.length - 1] ?? HOP;
-      const lift = this.reducedMotion || since < 0 || since > HOP ? 0 : Math.sin((since / HOP) * Math.PI) * (solved ? 0.06 : 0.03);
-      const target = new Vector3(Math.sin(angle) * radius, (offset?.y ?? 0) + lift, -Math.cos(angle) * radius);
-      stone.group.position.lerp(target, offset === undefined ? ease : 1);
-      stone.group.rotation.set(LEAN, -angle, 0, 'YXZ');
       const inSpan = [selection, preview?.kind === 'segment' ? preview : null].some((s) => s !== null && i >= s.from && i <= s.to);
       const active = inSpan || offset !== undefined;
       const glow = active && legal?.ok === false ? COLORS.danger : active ? COLORS.glow : hover.has(i) ? COLORS.star : 0;
       stone.body.material.emissive.setHex(glow);
-      stone.group.scale.setScalar((size / TILE) * (active ? 1.1 : hover.has(i) ? 1.05 : 1));
+      const target = {
+        along: home.angle * RADIUS + (offset?.along ?? 0),
+        y: offset?.y ?? 0,
+        depth: offset === undefined ? 0 : offset.depth - 0.03,
+        size: (size / TILE) * (active ? 1.1 : hover.has(i) ? 1.05 : 1),
+        held: offset !== undefined,
+      };
+      const { motion } = stone;
+      if (this.reducedMotion) motion.snap(target);
+      else {
+        const moved = fresh !== null && i >= fresh.from && i <= fresh.to;
+        if (moved || stone.slot !== i) {
+          const travel = target.along - motion.along;
+          // I en speiling hopper begge halvdeler. Ulik høyde gir plass til å snurre forbi.
+          motion.launch(travel, fresh?.mirrored === true && travel < 0 ? 0.5 : 1);
+          if (moved && fresh.mirrored) motion.flip(1);
+        }
+        if (motion.step(target, dt) && landed !== null) this.touchDown(landed, i, tiles);
+      }
+      stone.slot = i;
+      this.pose(stone, size);
     });
 
-    this.showLanding(game);
     this.sparks.update(dt);
     const open = solved ? 1 : 0;
     const glide = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 3);
@@ -161,14 +182,36 @@ export class Table {
     this.drawButtons(game, gestures, hoverButton);
   }
 
-  /** Hvert trekk gir litt gnist der steinene lander. Speiling gir mer, også når den ikke lager par. */
-  private showLanding({ landed, view }: QuestGame): void {
-    if (landed === this.landed) return;
-    this.landed = landed;
-    if (landed === null || this.reducedMotion) return;
-    for (let slot = landed.from; slot <= landed.to; slot++) {
-      const at = slotPose(slot, view.tiles.length);
-      this.sparks.burst(new Vector3(at.x, at.y, at.z + 0.03), landed.mirrored ? COLORS.glow : COLORS.star, landed.mirrored ? 14 : 5);
+  /** Et avvist trekk rister steinene det gjaldt. */
+  shake(cmd: Command): void {
+    if (this.reducedMotion) return;
+    const hit = (slot: number): boolean =>
+      cmd.type === 'swap' ? slot === cmd.a || slot === cmd.b
+      : (cmd.type === 'rotate' || cmd.type === 'mirror') && slot >= cmd.from && slot <= cmd.to;
+    for (const stone of this.stones.values()) if (hit(stone.slot)) stone.motion.shake();
+  }
+
+  private pose({ group, motion }: Stone, size: number): void {
+    const angle = motion.along / RADIUS;
+    const radius = RADIUS + motion.depth;
+    const flat = 1 - motion.squash;
+    const wide = motion.size * (1 + motion.squash * 0.5);
+    // Steinen trykkes sammen mot hyllen, ikke mot midten.
+    group.position.set(Math.sin(angle) * radius, motion.y - (motion.squash * size) / 2, -Math.cos(angle) * radius);
+    group.rotation.set(LEAN + motion.pitch, motion.yaw - angle, motion.roll, 'YXZ');
+    group.scale.set(wide, motion.size * flat, motion.size);
+  }
+
+  /** Gnister der steinen lander, og et dytt til dem som sto stille ved siden av. Speiling gir mer. */
+  private touchDown({ from, to, mirrored }: Landing, slot: number, tiles: readonly { readonly id: number }[]): void {
+    const at = slotPose(slot, tiles.length);
+    this.sparks.burst(new Vector3(at.x, at.y, at.z + 0.03), mirrored ? COLORS.glow : COLORS.star, mirrored ? 14 : 5);
+    for (const [edge, side] of [[from, -1], [to, 1]] as const) {
+      if (slot !== edge) continue;
+      for (let i = slot + side, strength = 1; i >= 0 && i < tiles.length; i += side, strength /= 2) {
+        const id = tiles[i]?.id;
+        if (id !== undefined) this.stones.get(id)?.motion.nudge(side * strength);
+      }
     }
   }
 
@@ -178,6 +221,8 @@ export class Table {
     const { reward } = game;
     const fresh = reward !== null && reward !== this.celebrated ? reward : null;
     this.celebrated = reward;
+    // Feiringen venter til steinene har landet.
+    const waiting = fresh !== null || [...this.stones.values()].some((s) => s.motion.moving);
     this.links.forEach((link, i) => {
       const a = tiles[i];
       const b = tiles[tiles.length - 1 - i];
@@ -185,14 +230,17 @@ export class Table {
       if (!pair) this.lit[i] = -Infinity;
       else if (fresh?.solved === true) this.lit[i] = -i * PAIR_DELAY;
       else if (fresh?.pairs.includes(i) === true) this.lit[i] = 0;
-      else if (this.lit[i] === -Infinity) this.lit[i] = HOP;
+      else if (this.lit[i] === -Infinity) this.lit[i] = ALREADY_LIT;
       const before = this.lit[i] ?? -Infinity;
-      const now = before + dt;
+      const now = waiting && before <= 0 ? before : before + dt;
       this.lit[i] = now;
       if (a !== undefined && !this.reducedMotion && before <= 0 && now > 0) {
         for (const slot of [i, tiles.length - 1 - i]) {
           const at = slotPose(slot, tiles.length);
           this.sparks.burst(new Vector3(at.x, at.y, at.z + 0.03), symbolColor(a.symbol), game.view.solved ? 30 : 18);
+          const motion = this.stones.get(tiles[slot]?.id ?? -1)?.motion;
+          motion?.hop(game.view.solved ? 0.07 : 0.03);
+          if (game.view.solved) motion?.flip(1);
         }
       }
       const flash = pair ? Math.max(0, 1 - Math.max(0, now) / 0.9) : 0;
@@ -226,12 +274,15 @@ export class Table {
     return out;
   }
 
-  private addStone(id: number, symbol: string): Stone {
+  private addStone(id: number, symbol: string, slot: number, count: number): Stone {
     const face = this.faceMaterials.get(symbol);
     if (face === undefined) throw new Error(`Mangler bilde for ${symbol}`);
     const stone = this.spare.pop() ?? this.makeStone(face);
     stone.face.material = face;
     stone.group.visible = true;
+    stone.slot = slot;
+    stone.motion.snap({ along: slotPose(slot, count).angle * RADIUS, y: 0, depth: 0, size: 1, held: false });
+    if (!this.reducedMotion) stone.motion.drop(DROP_HEIGHT, slot * DROP_DELAY);
     this.stones.set(id, stone);
     return stone;
   }
@@ -239,11 +290,16 @@ export class Table {
   private makeStone(material: MeshBasicMaterial): Stone {
     const body = new Mesh(this.stoneGeometry, new MeshStandardMaterial({ color: COLORS.gold, metalness: 0.3, roughness: 0.5, emissiveIntensity: 0.6 }));
     const face = new Mesh<BufferGeometry, MeshBasicMaterial>(this.faceGeometry, material);
-    face.position.z = 0.0125;
     const group = new Group();
     group.add(body, face);
     this.boardGroup.add(group);
-    return { group, body, face };
+    return { group, body, face, motion: new StoneBody(), slot: 0 };
+  }
+
+  /** Symbolet på begge sider i ett tegnekall, så steinen aldri er blank når den snurrer. */
+  private makeFaces(): BufferGeometry {
+    const front = new PlaneGeometry(TILE * 0.98, TILE * 0.98).translate(0, 0, 0.0125);
+    return mergeGeometries([front, front.clone().rotateY(Math.PI)]);
   }
 
   private buildLinks(count: number): void {
