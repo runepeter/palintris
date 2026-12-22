@@ -152,6 +152,35 @@ test('steinene står så langt unna at armene får plass', async ({ page }) => {
   }
 });
 
+test('sentrering flytter verdenen med bordet, men lar gulvet ligge', async ({ page }) => {
+  await enterVr(page, 'controller');
+  await page.evaluate(() => {
+    const device = window.__palintrisVr!.device!;
+    device.position.set(0.6, 1.65, -0.4);
+    device.quaternion.set(0, Math.sin(0.5), 0, Math.cos(0.5));
+  });
+  await frames(page);
+  await press(page, 'controller', 'center');
+  await frames(page);
+  const { floor, portal } = await page.evaluate(() => window.__palintrisVr!.world());
+  expect(floor).toBe(0);
+  // Portalen står rett bak midten av rekken, sett fra spilleren.
+  const row = [await call.slot(page, 1), await call.slot(page, 2)] as const;
+  const middle = Math.atan2((row[0].x + row[1].x) / 2 - 0.6, (row[0].z + row[1].z) / 2 + 0.4);
+  expect(Math.atan2(portal.x - 0.6, portal.z + 0.4)).toBeCloseTo(middle, 2);
+  expect(middle).toBeCloseTo(Math.PI + 1 - 2 * Math.PI, 1);
+});
+
+test('portalen våkner når brettet er løst, og sovner på neste brett', async ({ page }) => {
+  await enterVr(page, 'controller');
+  const awake = (): Promise<number> => page.evaluate(() => window.__palintrisVr!.world().awake);
+  expect(await awake()).toBe(0);
+  await perform(page, 'controller', { type: 'swap', a: 2, b: 3 });
+  await expect.poll(awake, { timeout: 15_000 }).toBeGreaterThan(0.9);
+  await press(page, 'controller', 'next');
+  await expect.poll(awake, { timeout: 15_000 }).toBeLessThan(0.1);
+});
+
 test('et avvist bytte forklares og koster ikke et trekk', async ({ page }) => {
   await enterVr(page, 'controller');
   await perform(page, 'controller', { type: 'swap', a: 0, b: 3 });

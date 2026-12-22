@@ -1,7 +1,7 @@
 import {
-  AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, QuadraticBezierCurve3, Quaternion, RingGeometry, Scene,
-  SRGBColorSpace, TextureLoader, TubeGeometry, Vector3, type CanvasTexture,
+  AmbientLight, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PlaneGeometry, QuadraticBezierCurve3, Quaternion, RingGeometry, Scene,
+  TubeGeometry, Vector3, type CanvasTexture,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -77,7 +77,6 @@ export class Table {
   /** Sekunder siden buen ble tent. Negativ betyr at den venter på tur. */
   private readonly lit: number[] = [];
   private readonly sparks = new Sparks();
-  private readonly portal = this.makePortal();
   private readonly shelf = this.makeShelf();
   private celebrated: Reward | null = null;
   private landed: Landing | null = null;
@@ -92,11 +91,10 @@ export class Table {
 
   constructor(scene: Scene, faces: ReadonlyMap<string, CanvasTexture>, private readonly reducedMotion: boolean) {
     this.faceMaterials = new Map([...faces].map(([s, map]) => [s, new MeshBasicMaterial({ map, transparent: true })]));
-    scene.background = new Color(COLORS.background);
     const sun = new DirectionalLight(COLORS.white, 2);
     sun.position.set(0.5, 2, 1);
-    scene.add(new AmbientLight(COLORS.white, 1.2), sun, this.makeStars(), this.root);
-    this.root.add(this.boardGroup, this.shelf, this.portal, this.makePanel());
+    scene.add(new AmbientLight(COLORS.white, 1.2), sun, this.root);
+    this.root.add(this.boardGroup, this.shelf, this.makePanel());
     this.root.scale.setScalar(SCALE);
     this.boardGroup.add(this.sparks.points);
     this.meterMesh.position.set(0, -0.53, -0.62);
@@ -172,10 +170,6 @@ export class Table {
     });
 
     this.sparks.update(dt);
-    const open = solved ? 1 : 0;
-    const glide = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 3);
-    this.portal.material.color.lerp(new Color(solved ? COLORS.white : COLORS.line), glide);
-    if (!this.reducedMotion) this.portal.scale.setScalar(this.portal.scale.x + (1 + open * 0.12 - this.portal.scale.x) * glide);
     this.drawPanel(game, pending?.type ?? null);
     this.meterMesh.visible = meter !== '';
     if (meter !== '') this.meter.draw([{ text: meter, size: 26, color: COLORS.inkMuted }]);
@@ -391,28 +385,5 @@ export class Table {
     );
     mesh.rotation.x = -Math.PI / 2;
     return mesh;
-  }
-
-  private makePortal(): Mesh<PlaneGeometry, MeshBasicMaterial> {
-    const map = new TextureLoader().load('./assets/mirror-realm.webp');
-    map.colorSpace = SRGBColorSpace;
-    const mesh = new Mesh(new PlaneGeometry(2.6, 3.9), new MeshBasicMaterial({ map, color: COLORS.line }));
-    // Speilet i bildet skal stå midt i buene, over steinene.
-    mesh.position.set(0, -0.2, -3.2);
-    return mesh;
-  }
-
-  private makeStars(): Points {
-    const points: number[] = [];
-    // Fast fordeling i stedet for tilfeldig, så skjermbilder kan sammenlignes.
-    for (let i = 0; i < 400; i++) {
-      const y = 1 - (2 * (i + 0.5)) / 400;
-      const r = Math.sqrt(1 - y * y);
-      const a = i * 2.399963;
-      points.push(Math.cos(a) * r * 12, y * 12, Math.sin(a) * r * 12);
-    }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-    return new Points(geometry, new PointsMaterial({ color: COLORS.line, size: 0.05 }));
   }
 }
