@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="nb">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#061920" />
+    <title>Palintris VR</title>
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      @font-face { font-family: 'Cinzel'; font-weight: 400 700; font-display: swap; src: url('/fonts/cinzel-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'Nunito'; font-weight: 400 700; font-display: swap; src: url('/fonts/nunito-latin.woff2') format('woff2'); }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #061920; color: #fff2d6; font: 16px 'Nunito', sans-serif; }
+      canvas { display: block; touch-action: none; }
+      #bar { position: fixed; inset: 16px 16px auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; pointer-events: none; }
+      #enter { pointer-events: auto; min-height: 56px; padding: 0 32px; border: 2px solid #c39b53; border-radius: 10px; background: #102d37; color: #fff2d6; font: 700 20px 'Nunito', sans-serif; cursor: pointer; }
+      #enter:focus-visible { outline: 3px solid #8df5dd; outline-offset: 4px; }
+      #status { margin: 0; padding: 8px 14px; border-radius: 10px; background: #061920cc; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <button id="enter" type="button" hidden>Start i VR</button>
+      <p id="status" role="status">Laster …</p>
+    </div>
+    <script type="module" src="/src/vr/main.ts"></script>
+  </body>
+</html>

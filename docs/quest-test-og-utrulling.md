@@ -1,0 +1,106 @@
+# Palintris VR: test og utrulling
+
+Skrevet 22.12.2026. Kildene er lest samme dag; datoen etter hver lenke er sidens egen.
+**Ikke prøvd på ekte Quest 2 ennå.** Alt under «På brillene» er oppskrift, ikke resultat.
+
+## På Mac
+
+```bash
+npm ci
+npm run dev:quest            # http://127.0.0.1:5180/quest.html
+```
+
+- **Mus:** dra en stein over naboen. Trykk på begge ender av et utsnitt for Roter og Speil.
+- **Emulert Quest 2:** `/quest.html?emulator`, trykk «Start i VR». Hender og kontrollere styres av testene, ikke av musen. To-håndsgrep kan derfor ikke spilles manuelt på Mac.
+- **Automatisk:** `npx playwright test quest.spec.ts` spiller alle fem brett med kontrollere, hender og mus. `npm run e2e:quest` prøver det ferdige bygget.
+
+Emulatoren viser at logikk og inndata virker. Den sier ingenting om ytelse, håndsporing, komfort eller lesbarhet.
+
+## På brillene
+
+### Én gang (Sir)
+1. Vær med i en utviklerorganisasjon, ha verifisert konto og være minst 18 år. ID-kontroll av organisasjonen er ikke nevnt som krav for utviklermodus.
+2. Meta Horizon-appen på mobilen → brillene → Headset Settings → Developer Mode → på.
+3. Koble til Mac med USB-C-kabel som overfører data. Velg «Always allow from this computer» i brillene.
+
+Kilde: [enhetsoppsett, 13.11.2026](https://developers.meta.com/vr/documentation/native/android/mobile-device-setup/)
+
+### Hver gang
+```bash
+export PATH="$PATH:$HOME/Library/Android/sdk/platform-tools"
+adb devices                          # skal vise «device», ikke «unauthorized»
+npm run build:quest && npm run preview:quest
+adb reverse tcp:5181 tcp:5181        # i et annet terminalvindu
+```
+Åpne `http://localhost:5181/?fps` i nettleseren på brillene og trykk «Start i VR».
+Bruk `localhost`, ikke Mac-ens IP-adresse: WebXR krever HTTPS eller localhost.
+
+- **Logger og feilsøking:** åpne `chrome://inspect/#devices` i Chrome på Mac, velg fanen, **inspect**. Kilde: [fjernfeilsøking, 20.11.2026](https://developers.meta.com/vr/documentation/web/browser-remote-debugging/)
+- **Bildefrekvens:** `?fps` viser snitt, tregeste bilde og tegnekall på panelet. Quest 2 går som standard i 90 ([WebXR-frekvens](https://developers.meta.com/vr/documentation/web/webxr-frames/)).
+
+### Første prøve, ca. 10 minutter
+Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
+
+| Se etter | Godt nok | Hvis ikke |
+|---|---|---|
+| Bildefrekvens under spill i 2 min | 90, tregeste under 22 ms | senk til 72 eller kutt grafikk |
+| Rekkevidde sittende | når ytterste stein uten å lene seg | mindre bue |
+| Steiner og tekst | leses uten å lene seg frem | større |
+| Bytt med kontroller, så med hender | riktig stein 9 av 10 ganger | større gripesone |
+| **Speil:** vri begge ender (brett 4) | utløses når du vil, ikke ellers | bare knapp |
+| **Roter:** skyv begge ender (brett 3) | samme | bare knapp |
+| Knip med begge hender | åpner ikke systemmenyen | flytt grepet, bruk knapper |
+| Meta-knappen midt i et grep | steinen går hjem, ingen trekk brukt | meld feil |
+| «Sentrer», og hold Meta-knappen | bordet kommer foran deg | meld feil |
+| Kropp og hode etter 10 min | ingen kvalme eller vond nakke | hev raden |
+| Buen | parene leses lett | prøv folden fra webspillet |
+
+Knip med håndflaten mot deg er [reservert for systemet](https://developers.meta.com/vr/documentation/web/webxr-hands/). Derfor er den raden viktig.
+
+## Utrulling
+
+| Steg | Hva | Hvem | Krever |
+|---|---|---|---|
+| 1 | Spill via USB, som over | Sir | utviklermodus |
+| 2 | Egen nettadresse, f.eks. eget Vercel-prosjekt | Claude klargjør, Sir godkjenner | HTTPS |
+| 3 | Del lenken med testere | Sir | ingenting fra Meta |
+| 4 | Pakk som app og installer over USB | Claude bygger, **Sir eier nøkkelen** | JDK 17, Bubblewrap |
+| 5 | Lukket testkanal (ALPHA) | Sir laster opp og inviterer | app i dashbordet, aldersgruppe |
+| 6 | Butikk | Sir sender inn | verifisering, personvern, materiell |
+
+**Steg 1–3 holder for å avgjøre om spillet er verdt en butikkapp.**
+
+### Steg 2: nettadresse
+- `dist-quest` er ferdige statiske filer med `index.html` på roten. Last opp mappen som eget prosjekt, for eksempel `vercel deploy dist-quest`. Ikke prøvd.
+- **Ikke** koble prosjektet til repoets rot: `vercel.json` der bygger webspillet.
+- Merge til `main` publiserer ikke VR-klienten. Den er bare med i `dist-quest`.
+
+### Steg 4: app
+Koden mangler disse tre før pakking:
+1. Webmanifest med ikoner.
+2. Start rett i VR når siden åpnes som app. Meta tillater `requestSession` ved oppstart der ([22.07.2026](https://developers.meta.com/vr/documentation/web/pwa-webxr/)).
+3. `/.well-known/assetlinks.json` på domenet. En immersive PWA starter ikke uten ([14.12.2026](https://developers.meta.com/vr/documentation/web/pwa-packaging/)).
+
+```bash
+npm install --global @meta-quest/bubblewrap-cli     # 1.24.1, kjører på JDK 17
+bubblewrap init --manifest=https://<domene>/manifest.webmanifest --metaquest   # velg «immersive»
+bubblewrap build
+adb install app-release-signed.apk                  # ligger under «Unknown Sources»
+```
+- Maskinen har Java 25. Bubblewrap kan laste ned egen JDK 17.
+- Nye immersive apper: `targetSdkVersion` 34, `minSdkVersion` 29–34, anbefalt 32. `com.oculus.supportedDevices` skal ha `quest2|quest3|quest3s` ([30.11.2026](https://developers.meta.com/vr/resources/publish-mobile-manifest/)).
+- **Signeringsnøkkelen:** lag den utenfor repoet og ta sikkerhetskopi. Aldri i git.
+
+### Steg 5: testkanal
+- ALPHA, BETA og RC er lukkede kanaler, normalt inntil 200 testere. Inviterte må være minst 18 år ([kanaler, 01.12.2026](https://developers.meta.com/vr/resources/publish-release-channels/)).
+- Bygget må følge pakkekravene også i ALPHA (samme side).
+- Aldersgruppe må velges også for testkanaler ([28.10.2026](https://developers.meta.com/vr/resources/age-groups/)).
+- **Uavklart:** om opplasting til testkanal krever verifisert organisasjon. Dashbordet svarer på det.
+
+### Steg 6: butikk
+- **Verifisering:** admin med offentlig ID, eller virksomhet med registreringsdokumenter. Kreves for å publisere og oppdatere ([09.12.2026](https://developers.meta.com/vr/resources/publish-organization-verification/)).
+- **Tekniske krav** ([15.12.2026](https://developers.meta.com/vr/resources/publish-quest-req/)): jevn bildefrekvens, bilde innen 4 s, pause og skjulte hender når systemet tar over, personvernerklæring, støtteadresse.
+- **Materiell:** logo, forsidebilde, fem skjermbilder fra spillet.
+- **Tid:** Meta ber om innsending minst to uker før lansering ([08.05.2026](https://developers.meta.com/vr/resources/publish-submit/)). Faktisk behandlingstid er ikke oppgitt.
+- **Frist:** nye apper med Quest 2-støtte tas imot ut desember 2027 ([02.11.2026](https://developers.meta.com/vr/resources/quest-2-quest-pro-legacy-support/)).
+- **Ubekreftet:** en utvikler melder at PWA-er alltid er gratis i butikken. Metas sider sier ikke noe om det. Sjekk i dashbordet før en betalt app planlegges.
