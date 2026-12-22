@@ -1,6 +1,7 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
 import { COLORS, cssColor, FONTS } from '../theme/theme';
 
+const FONT_TIMEOUT_MS = 2000;
 const FACE = 256;
 
 const canvas = (width: number, height: number): { el: HTMLCanvasElement; ctx: CanvasRenderingContext2D } => {
@@ -37,13 +38,15 @@ const loadImage = async (src: string): Promise<HTMLImageElement> => {
   return image;
 };
 
+/** Uten skriftene brukes systemets egne, så de skal aldri stoppe spillet. */
+const loadFonts = async (): Promise<void> => {
+  const loads = [FONTS.display, FONTS.body].map((font) => document.fonts.load(`700 40px ${font}`));
+  await Promise.race([Promise.allSettled(loads), new Promise((done) => setTimeout(done, FONT_TIMEOUT_MS))]);
+};
+
 /** Farge og symbol ligger i bildet. Bokstaven er alltid på, så ingen er avhengig av fargen. */
 export const loadStoneFaces = async (symbols: readonly string[]): Promise<ReadonlyMap<string, CanvasTexture>> => {
-  const [atlas] = await Promise.all([
-    loadImage('./assets/jewel-tiles.webp'),
-    document.fonts.load(`700 40px ${FONTS.display}`),
-    document.fonts.load(`700 40px ${FONTS.body}`),
-  ]);
+  const [atlas] = await Promise.all([loadImage('./assets/jewel-tiles.webp'), loadFonts()]);
   return new Map(symbols.map((symbol) => {
     const { el, ctx } = canvas(FACE, FACE);
     const i = (symbol.charCodeAt(0) - 65) % 6;

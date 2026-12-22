@@ -133,18 +133,22 @@ const start = async (): Promise<void> => {
   const pointOf = (p: Pointer, isNear: boolean): ArcPoint | null => (isNear && p.grasp !== null ? toArc(local(p.grasp)) : rayPoint(p));
 
   const events: InputEvents = {
-    press: (p): void => {
+    press: (p): boolean => {
       const hit = hitTest(p);
-      if (hit === null) return;
-      if (hit.kind === 'button') return pressButton(hit.id, p.hand);
+      if (hit === null) return false;
+      if (hit.kind === 'button') {
+        pressButton(hit.id, p.hand);
+        return false;
+      }
       const point = pointOf(p, hit.near);
-      if (point === null || game.view.solved) return;
+      if (point === null || game.view.solved) return false;
       const result = gestures.grab(p.hand, hit.slot, point);
       if (result === 'held') {
         near.set(p.hand, hit.near);
         audio.playSelect();
         xr.pulse(p.hand, 0.25, 20);
       } else game.say(result === 'taken' ? 'Den steinen holder du allerede' : 'Her kan du bare bytte naboer, én stein om gangen');
+      return result === 'held';
     },
     release: (hand, at): void => {
       const last = at === undefined ? null : pointOf(at, near.get(hand) === true);
@@ -225,7 +229,8 @@ const start = async (): Promise<void> => {
   let previous = 0;
   const meter = params.has('fps') ? new FrameMeter() : null;
   renderer.setAnimationLoop((time, frame?: XRFrame) => {
-    const dt = Math.min((time - previous) / 1000, 0.1);
+    // Brillene og siden har hver sin bildeklokke, så tiden kan gå bakover når VR avsluttes.
+    const dt = Math.max(0, Math.min((time - previous) / 1000, 0.1));
     previous = time;
     if (frame !== undefined) {
       xr.sample(frame);

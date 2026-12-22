@@ -14,7 +14,8 @@ export interface Pointer {
 }
 
 export interface InputEvents {
-  press(pointer: Pointer): void;
+  /** Sann bare når hånden nå holder en stein. */
+  press(pointer: Pointer): boolean;
   release(hand: HandId, at?: Pointer): void;
   cancel(): void;
 }
@@ -135,9 +136,9 @@ export class XrInput {
     if (!isHand(hand) || this.pressed.has(hand) || space === null || this.session?.visibilityState !== 'visible') return;
     const pointer = this.read(frame, space, inputSource, hand);
     if (pointer === null) return;
+    if (!this.events.press(pointer)) return;
     this.pressed.set(hand, kind);
     this.firm.set(hand, pointer);
-    this.events.press(pointer);
   }
 
   private finish(source: XRInputSource, kind: Press, completed: boolean): void {
@@ -171,7 +172,7 @@ export class ScreenInput {
       if (enabled() && (this.down === null || this.down === e.pointerId)) this.pointer = read(e);
     });
     canvas.addEventListener('pointerdown', (e) => {
-      if (!enabled() || this.down !== null) return;
+      if (!enabled() || this.down !== null || e.button !== 0) return;
       canvas.setPointerCapture(e.pointerId);
       this.down = e.pointerId;
       this.pointer = read(e);
@@ -183,10 +184,13 @@ export class ScreenInput {
       this.pointer = read(e);
       events.release('right', this.pointer);
     });
-    canvas.addEventListener('pointercancel', (e) => {
-      if (this.down !== e.pointerId) return;
-      this.down = null;
-      events.cancel();
-    });
+    // Kommer også etter pointerup, men da er `down` allerede tømt.
+    for (const lost of ['pointercancel', 'lostpointercapture'] as const) {
+      canvas.addEventListener(lost, (e) => {
+        if (this.down !== e.pointerId) return;
+        this.down = null;
+        events.cancel();
+      });
+    }
   }
 }

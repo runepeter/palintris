@@ -114,7 +114,7 @@ Webspillet sammenlignes ved å bygge før og etter og sammenligne filene i `dist
 5. Er organisasjonen opprettet og verifisert, og er utviklermodus på?
 
 ## Status 22.12.2026
-- Done 1–6 er oppfylt i emulatoren. **Ingenting er prøvd på ekte briller.**
+- Done 1–6 er oppfylt i emulatoren. Sir har spilt på en ekte Quest 2 og er fornøyd med avstand, fysikk og følelse. Bildefrekvensen der er ikke notert.
 - Målt i emulert VR på første brett: 38 tegnekall, og ca. 11 700 trekanter med synlige hender. Bildefrekvensen på Mac sier ikke noe om Quest 2.
 - Emulatoren avdekket at gripepunktet flytter seg når fingrene åpnes. Grepet fryses derfor idet knipet løsner.
-- Neste steg er Sirs prøve på brillene, se [oppskriften](quest-test-og-utrulling.md).
+- Neste steg er en sammenhengende 3D-verden rundt spilleren, i egen branch `feat/quest-verden`.

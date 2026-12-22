@@ -315,3 +315,69 @@ test('etter VR er brettet synlig på skjermen, og en ny økt kan startes', async
   await press(page, 'controller', 'next');
   expect(await call.level(page)).toBe('w1-07');
 });
+
+test('klokken kan gå bakover når VR avsluttes, uten at bildet stopper', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Brillene teller fra når bildet vises, siden fra når det tegnes. Forskyvningen er overdrevet.
+  await page.addInitScript(() => {
+    const original = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb): number => original((time) => cb(time - 5000));
+  });
+  await enterVr(page, 'controller');
+  await perform(page, 'controller', { type: 'swap', a: 2, b: 3 });
+  expect((await call.view(page)).solved).toBe(true);
+  await page.evaluate(() => window.__palintrisVr!.device!.activeSession!.end());
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await frames(page);
+  await frames(page);
+  expect(errors).toEqual([]);
+  const next = await page.evaluate(() => window.__palintrisVr!.button('next').screen);
+  await page.mouse.click(next.x, next.y);
+  expect(await call.level(page)).toBe('w1-07');
+});
+
+test('et tomt grep låser ikke avtrekkeren på samme hånd', async ({ page }) => {
+  await enterVr(page, 'controller');
+  const squeeze = async (value: number): Promise<void> => {
+    await page.evaluate((v) => window.__palintrisVr!.device!.controllers.right!.updateButtonValue('squeeze', v), value);
+    await frames(page);
+  };
+  const stone = await call.slot(page, 2);
+  await moveHand(page, 'controller', 'right', { ...stone, y: stone.y + 0.6 });
+  await squeeze(1);
+  await perform(page, 'controller', { type: 'swap', a: 2, b: 3 });
+  await squeeze(0);
+  expect((await call.view(page)).movesUsed).toBe(1);
+});
+
+test('høyreklikk og tapt musefangst låser ikke brettet', async ({ page }) => {
+  await page.goto('/quest.html');
+  await expect.poll(() => page.evaluate(() => window.__palintrisVr !== undefined)).toBe(true);
+  const [a, b] = await page.evaluate(() => [window.__palintrisVr!.slotScreen(2), window.__palintrisVr!.slotScreen(3)] as const);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down({ button: 'right' });
+  expect(await page.evaluate(() => window.__palintrisVr!.held())).toBe(0);
+  await page.mouse.up({ button: 'right' });
+
+  await page.evaluate(() => document.querySelector('canvas')!.addEventListener('gotpointercapture', (e) => {
+    (e.target as HTMLCanvasElement).releasePointerCapture(e.pointerId);
+  }, { once: true }));
+  await page.mouse.down();
+  await page.mouse.move(a.x + 2, a.y);
+  await page.mouse.move(a.x + 4, a.y);
+  await expect.poll(() => page.evaluate(() => window.__palintrisVr!.held())).toBe(0);
+  await page.mouse.up();
+
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await page.mouse.up();
+  expect((await call.view(page)).movesUsed).toBe(1);
+});
+
+test('spillet starter også når skriftene ikke kan lastes', async ({ page }) => {
+  await page.route('**/fonts/**', (route) => route.abort());
+  await page.goto('/quest.html');
+  await expect.poll(() => page.evaluate(() => window.__palintrisVr !== undefined)).toBe(true);
+});

@@ -9,7 +9,7 @@ export class FrameMeter {
   private summary = 'måler …';
 
   tick(now: number): void {
-    if (this.last === null) {
+    if (this.last === null || now < this.last) {
       this.last = now;
       this.since = now;
       return;
