@@ -17,6 +17,8 @@ import { loadStoneFaces } from './textures';
 import type { VrHook } from './hookTypes';
 
 const HEAD_HEIGHT = 1.2;
+/** Skjermen må vise både panelet og knappene samtidig; i VR snur spilleren hodet. */
+const SCREEN_FOV = 80;
 /** Litt romsligere enn steinen, for håndsporing bommer oftere enn en kontroller. */
 const NEAR_STONE = 0.06;
 const NEAR_BUTTON = 0.05;
@@ -47,10 +49,10 @@ const start = async (): Promise<void> => {
   document.body.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(60, 1, 0.05, 30);
+  const camera = new PerspectiveCamera(SCREEN_FOV, 1, 0.05, 30);
   const aimCamera = (): void => {
     camera.position.set(0, HEAD_HEIGHT, 0);
-    camera.lookAt(0, HEAD_HEIGHT - 0.24, -0.6);
+    camera.lookAt(0, HEAD_HEIGHT - 0.2, -0.6);
   };
   aimCamera();
   scene.add(camera);
@@ -194,7 +196,8 @@ const start = async (): Promise<void> => {
     if (renderer.xr.isPresenting) return;
     camera.aspect = window.innerWidth / window.innerHeight;
     // Smale skjermer må fortsatt vise hele buen.
-    camera.fov = camera.aspect >= 1.2 ? 60 : 2 * Math.atan(Math.tan(Math.PI / 6) * (1.2 / camera.aspect)) * (180 / Math.PI);
+    const half = Math.tan((SCREEN_FOV * Math.PI) / 360);
+    camera.fov = camera.aspect >= 1.2 ? SCREEN_FOV : (Math.atan(half * (1.2 / camera.aspect)) * 360) / Math.PI;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
