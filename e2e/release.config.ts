@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const ci = process.env.CI !== undefined;
+const ci = process.env['CI'] !== undefined;
 
 export default defineConfig({
   testDir: './production',
