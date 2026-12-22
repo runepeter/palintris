@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { defaultSave, SAVE_KEY, type SaveData } from '../../src/core/storage';
 
 test('produksjon spiller kvote og valgfri midtbonus uten utviklingskroker', async ({ page }) => {
+  test.slow();
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install();
@@ -14,12 +15,14 @@ test('produksjon spiller kvote og valgfri midtbonus uten utviklingskroker', asyn
     sessionStorage.setItem('trial-production-seeded', '1');
   }, { key: SAVE_KEY, value: JSON.stringify({ ...data, stars, settings: { ...data.settings, reducedMotion: true } }) });
   const save = (): Promise<SaveData> => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}') as SaveData, SAVE_KEY);
-  const key = async (value: string): Promise<void> => { await page.keyboard.press(value); await page.clock.runFor(200); };
+  // Hver simulerte bilderute tegnes i programvare på CI. Markørflytt trenger bare et par ruter.
+  const key = async (value: string): Promise<void> => { await page.keyboard.press(value); await page.clock.runFor(34); };
   const swap = async (left: number): Promise<void> => {
     await key('Escape');
     for (let i = 0; i < 5; i++) await key('ArrowLeft');
     for (let i = 0; i < left; i++) await key('ArrowRight');
     await key('Space'); await key('ArrowRight');
+    await page.clock.runFor(400);
   };
   await page.goto('/');
   await expect(page.getByRole('status')).toBeHidden();
