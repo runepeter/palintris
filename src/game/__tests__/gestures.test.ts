@@ -37,11 +37,15 @@ describe('drag swap', () => {
     expect(m.handle(ev('up', tile(4), 100, 160, 100))).toEqual([{ type: 'swap', a: 3, b: 4 }]);
   });
 
-  it('slipp på ikke-nabo eller utenfor gir ingenting', () => {
+  it('slipp på ikke-nabo forklarer hvorfor; tilbake på plass eller utenfor gir ingenting', () => {
     const m = machine();
     m.handle(ev('down', tile(2), 100, 100, 0));
     m.handle(ev('move', tile(2), 130, 100, 40));
-    expect(m.handle(ev('up', tile(5), 300, 100, 100))).toEqual([]);
+    expect(m.handle(ev('up', tile(5), 300, 100, 100))).toEqual([{ type: 'hint', reason: 'notAdjacent' }]);
+    expect(m.state.name).toBe('idle');
+    m.handle(ev('down', tile(2), 100, 100, 120));
+    m.handle(ev('move', tile(2), 130, 100, 140));
+    expect(m.handle(ev('up', tile(2), 105, 100, 160))).toEqual([]);
     m.handle(ev('down', tile(2), 100, 100, 200));
     m.handle(ev('move', tile(2), 130, 100, 240));
     expect(m.handle(ev('up', none, 300, 300, 300))).toEqual([]);

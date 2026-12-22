@@ -1,0 +1,67 @@
+import type Phaser from 'phaser';
+import { expect, test, type Page } from '@playwright/test';
+import { defaultSave, SAVE_KEY } from '../src/core/storage';
+import { drag, hook } from './helpers';
+import { startJourney } from './menu-navigation';
+
+type BoardWindow = Window & { rejectScene: Phaser.Scene };
+
+const enter = async (page: Page, id: string): Promise<void> => {
+  const world = Number(id.slice(1, 2));
+  const n = Number(id.slice(3));
+  const stars: Record<string, { stars: 3; contentVersion: 1 }> = {};
+  for (let w = 1; w <= world; w++) for (let i = 1; i <= (w === world ? n - 1 : 15); i++) stars[`w${w}-${String(i).padStart(2, '0')}`] = { stars: 3, contentVersion: 1 };
+  for (const trial of ['journey-quota-01', 'journey-center-01']) stars[trial] = { stars: 3, contentVersion: 1 };
+  const save = { ...defaultSave(), stars, introsSeen: ['w1-01', 'w2-01', 'w3-01', 'w4-01'] };
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: SAVE_KEY, value: JSON.stringify(save) });
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await page.evaluate(async () => {
+    const path = '/src/scenes/BoardScene.ts';
+    const { BoardScene } = await import(path) as { BoardScene: { prototype: { create: (this: Phaser.Scene) => void } } };
+    const original = BoardScene.prototype.create;
+    BoardScene.prototype.create = function (): void {
+      (window as unknown as BoardWindow).rejectScene = this;
+      BoardScene.prototype.create = original;
+      original.call(this);
+    };
+  });
+  await startJourney(page);
+  await page.waitForFunction((level) => window.__palintris?.levelId === level, id);
+};
+
+const hint = (page: Page, text: string): Promise<{ left: number; right: number } | null> => page.evaluate((wanted) => {
+  const scene = (window as unknown as BoardWindow).rejectScene;
+  const label = scene.children.list.find((o) => o.type === 'Text' && (o as Phaser.GameObjects.Text).text === wanted) as Phaser.GameObjects.Text | undefined;
+  return label === undefined ? null : { left: label.x - label.displayWidth / 2, right: label.x + label.displayWidth / 2 };
+}, text);
+
+test('drag til en brikke som ikke er nabo, forklares uten å koste trekk', async ({ page }) => {
+  await enter(page, 'w1-04');
+  const h = hook(page);
+  await drag(page, await h.slot(0), await h.slot(2));
+  await expect.poll(() => hint(page, 'Ikke naboer')).not.toBeNull();
+  expect((await h.view()).movesUsed).toBe(0);
+});
+
+test('lang feiltekst ved kanten holder seg på skjermen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await enter(page, 'w1-04');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('q');
+  const text = 'Ikke på dette brettet · Tillatt: Bytt naboer';
+  await expect.poll(() => hint(page, text)).not.toBeNull();
+  const box = await hint(page, text);
+  expect(box?.left).toBeGreaterThanOrEqual(0);
+  expect(box?.right).toBeLessThanOrEqual(360);
+});
+
+test('brett med lås viser ikke «Hele brettet»', async ({ page }) => {
+  await enter(page, 'w4-02');
+  expect((await hook(page).view()).tiles.some((tile) => tile.locked)).toBe(true);
+  expect(await page.evaluate(() => {
+    const scene = (window as unknown as BoardWindow).rejectScene;
+    return (scene.children.getByName('rotation-controls') as Phaser.GameObjects.Container).visible;
+  })).toBe(false);
+});
