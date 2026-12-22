@@ -51,10 +51,10 @@ test('prototypen kan ikke åpnes i produksjon', async ({ page }) => {
   await expect(page.getByRole('status')).toBeHidden();
   await nextFrame(page);
   await click(page, 195, 574);
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('Space');
-  await page.keyboard.press('ArrowRight');
+  for (const key of ['ArrowRight', 'ArrowRight', 'Space', 'ArrowRight']) {
+    await page.keyboard.press(key);
+    await nextFrame(page);
+  }
   await expect.poll(() => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as SaveData).stars?.['w1-01']?.stars, SAVE_KEY)).toBe(3);
 });
 
