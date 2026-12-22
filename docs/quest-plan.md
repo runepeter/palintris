@@ -54,6 +54,7 @@ Spilleren sitter midt foran en bue av edelstener utenfor armlengdes avstand. Mid
 - **Lesbarhet:** Knapt 19 cm steiner på 105 cm avstand (ca. 10°). De krymper først når rekken har mer enn ti steiner. Tekst minst 1°.
 - **Respons:** hvert trekk gir gnister og vibrasjon. Nye par tenner buen, speiling gir ekstra gnister, og seier tenner parene utenfra og inn før stjernene kommer.
 - **Fysikk:** steinene har fjær, tyngde og sprett (`src/vr/motion.ts`). De faller inn på brettet, hopper over hverandre, snur seg i en speiling og dytter naboene når de lander. Avviste trekk rister. Det er bare utseende: treff og regler bruker plassene i buen.
+- **Verdenen:** spilleren står på en steinplattform i en sjø, midt i en åpen ruinhall med portalen foran (`src/vr/world/`). Alt er prosedyrisk; bare bildet inne i portalen kommer fra webspillets bakgrunn. «Sentrer» flytter verdenen med bordet, men gulvet blir på y = 0. Ved seier brer lyset seg ut fra portalen og nordlyset tennes.
 - **Fargeblindhet:** hver stein har farge, form og bokstav, alltid på.
 - **Redusert bevegelse** følger `prefers-reduced-motion`. VR-klienten får eget domene og kan ikke lese webspillets innstilling.
 - **Ingen låsing til dagens verktøyregler:** VR-laget sender bare kommandoer og viser svaret fra kjernen. Kommer fast lengde, må gestlaget utvides: prototypen flytter en ramme i stedet for å velge to ender.
@@ -83,7 +84,8 @@ Lås, joker, fjern, Speilglimt, kart, Daglig, Blitz, Ekspedisjonen, passthrough,
 - `quest.html` + `vite.quest.config.ts` → `dist-quest`. Eget bygg, så merge til main **ikke** publiserer VR-klienten.
 - `src/vr/arc.ts` geometri og `src/vr/gestures.ts` gester: rene funksjoner, enhetstestes.
 - `src/vr/game.ts` brettrekkefølge over `CampaignMode.load` og `BoardSession`.
-- `src/vr/input.ts`, `scene.ts`, `main.ts`: WebXR og three.js.
+- `src/vr/input.ts`, `table.ts`, `main.ts`: WebXR og three.js.
+- `src/vr/world/`: `scenery.ts` bygger landskapet, `light.ts` baker lys og tåke i hjørnene, `shaders.ts` og `world.ts` tegner. Himmel og speilbilde bakes til kubekart ved oppstart.
 - Mus virker som én hånd utenfor VR, så hvert brett kan spilles på Mac uten briller.
 - Emulatoren lastes bare i dev, med `?emulator`.
 
@@ -115,6 +117,6 @@ Webspillet sammenlignes ved å bygge før og etter og sammenligne filene i `dist
 
 ## Status 22.12.2026
 - Done 1–6 er oppfylt i emulatoren. Sir har spilt på en ekte Quest 2 og er fornøyd med avstand, fysikk og følelse. Bildefrekvensen der er ikke notert.
-- Målt i emulert VR på første brett: 38 tegnekall, og ca. 11 700 trekanter med synlige hender. Bildefrekvensen på Mac sier ikke noe om Quest 2.
+- Målt i emulert VR på første brett med kontrollere, begge øyne til sammen: 34 → 42 tegnekall og 4 000 → 130 000 trekanter da verdenen kom. Verdenen er seks tegnekall per øye. Bildefrekvensen på Mac sier ikke noe om Quest 2.
 - Emulatoren avdekket at gripepunktet flytter seg når fingrene åpnes. Grepet fryses derfor idet knipet løsner.
-- Neste steg er en sammenhengende 3D-verden rundt spilleren, i egen branch `feat/quest-verden`.
+- Sir har prøvd verdenen rundt spilleren på en ekte Quest 2 og målte 90 bilder/s. Teksten flimret litt; det er rettet, men ikke bekreftet på brillene.

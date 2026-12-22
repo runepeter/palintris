@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace } from 'three';
 import { COLORS, cssColor, FONTS } from '../theme/theme';
 
 const FONT_TIMEOUT_MS = 2000;
@@ -81,10 +81,8 @@ export class TextSurface {
   constructor(private readonly width: number, private readonly height: number, private readonly background: number) {
     const { el, ctx } = canvas(width, height);
     this.ctx = ctx;
+    // Mipmaps må være på: flatene har flere punkter enn brillene viser, og uten dem flimrer teksten når hodet rører seg.
     this.texture = texture(el);
-    // Flatene vises omtrent i full størrelse, så mipmaps gir bare dyrere opplasting.
-    this.texture.generateMipmaps = false;
-    this.texture.minFilter = LinearFilter;
   }
 
   draw(lines: readonly TextLine[], accent: number = COLORS.gold): void {

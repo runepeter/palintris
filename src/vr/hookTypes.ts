@@ -19,6 +19,8 @@ export interface VrHook {
   slot(i: number): WorldPoint;
   slotScreen(i: number): { readonly x: number; readonly y: number };
   button(id: ButtonId): (WorldPoint & { readonly visible: boolean; readonly screen: { readonly x: number; readonly y: number } });
+  /** Der verdenens gulv ligger, og portalens midtpunkt. */
+  world(): { readonly floor: number; readonly portal: WorldPoint; readonly awake: number };
   drawCalls(): number;
   triangles(): number;
 }

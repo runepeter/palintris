@@ -1,7 +1,7 @@
 # Palintris VR: test og utrulling
 
 Skrevet 22.12.2026. Kildene er lest samme dag; datoen etter hver lenke er sidens egen.
-**Ikke prøvd på ekte Quest 2 ennå.** Alt under «På brillene» er oppskrift, ikke resultat.
+Sir har prøvd klienten på en ekte Quest 2 over USB, og målte 90 bilder/s med verdenen på plass. Resten av tabellen under er ikke gått gjennom punkt for punkt.
 
 ## På Mac
 
@@ -44,6 +44,9 @@ Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
 | Se etter | Godt nok | Hvis ikke |
 |---|---|---|
 | Bildefrekvens under spill i 2 min | 90, tregeste under 22 ms | senk til 72 eller kutt grafikk |
+| Verdenen: snu deg helt rundt, se opp og ned | ingen kanter eller tomrom, ingen svimmelhet, gulvet ligger der gulvet er | meld retningen |
+| Bildefrekvens når du ser mot portalen, mot tårnet bak og ned i vannet | 90 i alle tre | kutt trekanter i `scenery.ts` eller forenkle vannet i `shaders.ts` |
+| Tid fra siden åpnes til «Start i VR» vises | under 4 s | mindre himmelkart (`SKY_SIZE` i `world.ts`) |
 | Plass til armene med steinene 105 cm unna | hendene går ikke inn i steinene, og strålen treffer lett | juster `DISTANCE` i `src/vr/arc.ts` |
 | Armer etter 5 min med steinene i øyehøyde | ikke slitne | senk raden litt |
 | Gnister, vibrasjon og seier | motiverer uten å forstyrre | mer eller mindre |

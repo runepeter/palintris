@@ -14,6 +14,7 @@ import { QUEST_LEVELS, QuestGame } from './game';
 import { HAND_JOINTS, ScreenInput, XrInput, type InputEvents, type Pointer } from './input';
 import { Table, type ButtonId } from './table';
 import { loadStoneFaces } from './textures';
+import { loadBeyond, World } from './world/world';
 import type { VrHook } from './hookTypes';
 
 const HEAD_HEIGHT = 1.2;
@@ -38,7 +39,10 @@ const start = async (): Promise<void> => {
   const enter = element<HTMLButtonElement>('enter');
   const device = import.meta.env.DEV && params.has('emulator') ? (await import('./emulator')).installEmulator() : null;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const faces = await loadStoneFaces([...new Set(QUEST_LEVELS.flatMap((id) => getCampaignLevel(id)?.tiles.map((t) => t.symbol) ?? []))]);
+  const [faces, beyond] = await Promise.all([
+    loadStoneFaces([...new Set(QUEST_LEVELS.flatMap((id) => getCampaignLevel(id)?.tiles.map((t) => t.symbol) ?? []))]),
+    loadBeyond(),
+  ]);
 
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -49,7 +53,7 @@ const start = async (): Promise<void> => {
   document.body.append(renderer.domElement);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(SCREEN_FOV, 1, 0.05, 30);
+  const camera = new PerspectiveCamera(SCREEN_FOV, 1, 0.05, 220);
   const aimCamera = (): void => {
     camera.position.set(0, HEAD_HEIGHT, 0);
     camera.lookAt(0, HEAD_HEIGHT - 0.12, -0.6);
@@ -57,7 +61,14 @@ const start = async (): Promise<void> => {
   aimCamera();
   scene.add(camera);
   const table = new Table(scene, faces, reducedMotion);
-  table.place(camera.position, new Quaternion());
+  const world = new World(renderer, beyond, reducedMotion);
+  scene.add(world.root);
+  /** Verdenen følger bordet, så portalen alltid står rett bak steinene. */
+  const settle = (position: Vector3, facing: Quaternion): void => {
+    table.place(position, facing);
+    world.follow(table.root);
+  };
+  settle(camera.position, new Quaternion());
 
   const worker = new Worker(new URL('../core/solver.worker.ts', import.meta.url), { type: 'module' });
   const game = new QuestGame(createSolverPort(worker));
@@ -215,14 +226,14 @@ const start = async (): Promise<void> => {
   renderer.xr.addEventListener('sessionend', () => {
     aimCamera();
     resize();
-    table.place(camera.position, new Quaternion());
+    settle(camera.position, new Quaternion());
     enter.disabled = false;
   });
 
   /** Et grep regnes i bordets koordinater, så det må slippes før bordet flyttes. */
   const placeAt = (position: Vector3, facing: Quaternion): void => {
     gestures.cancel();
-    table.place(position, facing);
+    settle(position, facing);
     recenter = false;
   };
 
@@ -256,6 +267,7 @@ const start = async (): Promise<void> => {
     }
     meter?.tick(time);
     table.update(game, gestures, hoverStones, hoverButtons, dt, meter?.text(renderer.info.render.calls) ?? '');
+    world.update(game.view.solved, dt);
     drawHands();
     renderer.render(scene, camera);
   });
@@ -311,6 +323,7 @@ const start = async (): Promise<void> => {
         const p = mesh.getWorldPosition(new Vector3());
         return { x: p.x, y: p.y, z: p.z, visible: mesh.visible, screen: toScreen(p) };
       },
+      world: () => ({ floor: world.root.position.y, portal: { ...world.portalAt() }, awake: world.awake }),
       drawCalls: () => renderer.info.render.calls,
       triangles: () => renderer.info.render.triangles,
     };
