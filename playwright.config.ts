@@ -6,7 +6,7 @@ const baseURL = 'http://127.0.0.1:4174';
 
 export default defineConfig({
   testDir: 'e2e',
-  testIgnore: '**/production/**',
+  testIgnore: ['**/production/**', '**/quest-production/**'],
   // CI-maskinene tegner Phaser i programvare; parallelle nettlesere sulter hverandre.
   ...(ci ? { workers: 1 } : {}),
   timeout: ci ? 180_000 : 60_000,

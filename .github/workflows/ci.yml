@@ -19,6 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+      - run: npm run build:quest
 
   e2e:
     runs-on: ubuntu-latest
@@ -54,6 +55,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run e2e:release -- --reporter=list
+      - run: npm run e2e:quest -- --reporter=list
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -61,3 +63,4 @@ jobs:
           path: |
             test-results/
             e2e/test-results/
+            e2e/quest-production/test-results/
