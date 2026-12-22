@@ -2,7 +2,7 @@ import type { MoveCommand } from '../core/commands';
 import type { OpName } from '../core/rules';
 import type { SegmentAction } from '../game/gestures';
 import { segmentOptions } from '../game/operations';
-import { PITCH, slotAt, type ArcPoint } from './arc';
+import { slotAt, type ArcPoint } from './arc';
 
 export type HandId = 'left' | 'right';
 export type GrabResult = 'held' | 'taken' | 'noSegment';
@@ -32,7 +32,8 @@ const TAP_TRAVEL = 0.025;
 const TWIST = Math.PI / 4;
 /** Vide grep når 45° først ved over 30 cm høydeforskjell. Denne grensen holder vrien liten. */
 const TWIST_HEIGHT = 0.16;
-const PUSH = PITCH * 0.6;
+/** Prøvd på brillene. Uavhengig av steinstørrelsen, så store steiner ikke krever større armbevegelse. */
+const PUSH = 0.05;
 
 const distance = (a: ArcPoint, b: ArcPoint): number => Math.hypot(a.along - b.along, a.y - b.y, a.depth - b.depth);
 

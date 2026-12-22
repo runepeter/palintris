@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_OPS, type OpName } from '../../core/rules';
-import { PITCH, slotPose, toArc, type ArcPoint } from '../arc';
+import { pitchFor, slotPose, toArc, type ArcPoint } from '../arc';
 import { BoardGestures } from '../gestures';
 
 const COUNT = 7;
+const PITCH = pitchFor(COUNT);
 const at = (slot: number, dx = 0, dy = 0): ArcPoint => {
   const p = toArc(slotPose(slot, COUNT));
   return { ...p, along: p.along + dx, y: p.y + dy };

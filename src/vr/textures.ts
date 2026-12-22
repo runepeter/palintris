@@ -12,6 +12,17 @@ const canvas = (width: number, height: number): { el: HTMLCanvasElement; ctx: Ca
   return { el, ctx };
 };
 
+export const sparkTexture = (): CanvasTexture => {
+  const { el, ctx } = canvas(32, 32);
+  const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.35, 'rgba(255,255,255,0.8)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 32, 32);
+  return texture(el);
+};
+
 const texture = (el: HTMLCanvasElement): CanvasTexture => {
   const t = new CanvasTexture(el);
   t.colorSpace = SRGBColorSpace;

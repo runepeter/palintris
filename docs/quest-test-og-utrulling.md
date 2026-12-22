@@ -36,7 +36,7 @@ adb reverse tcp:5181 tcp:5181        # i et annet terminalvindu
 Bruk `localhost`, ikke Mac-ens IP-adresse: WebXR krever HTTPS eller localhost.
 
 - **Logger og feilsøking:** åpne `chrome://inspect/#devices` i Chrome på Mac, velg fanen, **inspect**. Kilde: [fjernfeilsøking, 20.11.2026](https://developers.meta.com/vr/documentation/web/browser-remote-debugging/)
-- **Bildefrekvens:** `?fps` viser snitt, tregeste bilde og tegnekall på panelet. Quest 2 går som standard i 90 ([WebXR-frekvens](https://developers.meta.com/vr/documentation/web/webxr-frames/)).
+- **Bildefrekvens:** `?fps` viser snitt, tregeste bilde og tegnekall under panelet. Quest 2 går som standard i 90 ([WebXR-frekvens](https://developers.meta.com/vr/documentation/web/webxr-frames/)).
 
 ### Første prøve, ca. 10 minutter
 Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
@@ -44,6 +44,8 @@ Prøv dette før noe mer bygges. Svarene avgjør om grepene skal beholdes.
 | Se etter | Godt nok | Hvis ikke |
 |---|---|---|
 | Bildefrekvens under spill i 2 min | 90, tregeste under 22 ms | senk til 72 eller kutt grafikk |
+| Armer etter 5 min med steinene i øyehøyde | ikke slitne | senk raden litt |
+| Gnister, vibrasjon og seier | motiverer uten å forstyrre | mer eller mindre |
 | Rekkevidde sittende | når ytterste stein uten å lene seg | mindre bue |
 | Steiner og tekst | leses uten å lene seg frem | større |
 | Bytt med kontroller, så med hender | riktig stein 9 av 10 ganger | større gripesone |

@@ -8,17 +8,25 @@ import { matches } from '../core/palindrome';
 import { applyMove } from '../core/step';
 import type { SegmentAction } from '../game/gestures';
 import { segmentOptions } from '../game/operations';
-import { COLORS } from '../theme/theme';
-import { RADIUS, slotPose, TILE, type ArcPoint } from './arc';
-import type { QuestGame } from './game';
+import { resultPresentation } from '../game/feedback';
+import { COLORS, symbolColor } from '../theme/theme';
+import { RADIUS, slotPose, TILE, tileFor, type ArcPoint } from './arc';
+import type { Landing, QuestGame, Reward } from './game';
 import type { BoardGestures } from './gestures';
+import { Sparks } from './sparks';
 import { TextSurface, type TextLine } from './textures';
 
 export type ButtonId = SegmentAction | 'undo' | 'reset' | 'center' | 'next';
 
-/** Raden ligger under øyehøyde, så blikket hviler litt ned og armene kan holdes lavt. */
-const ROW_BELOW_EYES = 0.38;
-const LEAN = -0.45;
+/** Steinene er det viktigste og står nesten i øyehøyde. Tekst og knapper ligger under dem. */
+const ROW_BELOW_EYES = 0.1;
+const LEAN = -0.15;
+
+/** Sekunder. Parene tennes utenfra og inn, og «Neste» kan trykkes hele tiden. */
+const PAIR_DELAY = 0.22;
+const SWEEP = 0.35;
+const HOP = 0.45;
+const STAR_DELAY = 0.3;
 
 interface Button {
   readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
@@ -32,6 +40,8 @@ interface Stone {
   readonly face: Mesh<BufferGeometry, MeshBasicMaterial>;
 }
 
+const WHITE = new Color(COLORS.white);
+
 const ACTION_LABEL: Readonly<Record<SegmentAction, string>> = {
   rotateLeft: '⟲ Roter venstre',
   mirror: '⇋ Speil',
@@ -39,13 +49,13 @@ const ACTION_LABEL: Readonly<Record<SegmentAction, string>> = {
 };
 
 const BUTTONS: readonly { readonly id: ButtonId; readonly label: string; readonly x: number; readonly y: number; readonly z: number; readonly w: number }[] = [
-  { id: 'rotateLeft', label: ACTION_LABEL.rotateLeft, x: -0.19, y: 0.13, z: -0.62, w: 0.17 },
-  { id: 'mirror', label: ACTION_LABEL.mirror, x: 0, y: 0.13, z: -0.62, w: 0.17 },
-  { id: 'rotateRight', label: ACTION_LABEL.rotateRight, x: 0.19, y: 0.13, z: -0.62, w: 0.17 },
-  { id: 'next', label: 'Neste brett', x: 0, y: 0.13, z: -0.62, w: 0.24 },
-  { id: 'undo', label: 'Angre', x: -0.16, y: -0.12, z: -0.5, w: 0.14 },
-  { id: 'reset', label: 'Nullstill', x: 0, y: -0.12, z: -0.5, w: 0.14 },
-  { id: 'center', label: 'Sentrer', x: 0.16, y: -0.12, z: -0.5, w: 0.14 },
+  { id: 'rotateLeft', label: ACTION_LABEL.rotateLeft, x: -0.19, y: -0.14, z: -0.6, w: 0.17 },
+  { id: 'mirror', label: ACTION_LABEL.mirror, x: 0, y: -0.14, z: -0.6, w: 0.17 },
+  { id: 'rotateRight', label: ACTION_LABEL.rotateRight, x: 0.19, y: -0.14, z: -0.6, w: 0.17 },
+  { id: 'next', label: 'Neste brett', x: 0, y: -0.14, z: -0.6, w: 0.24 },
+  { id: 'undo', label: 'Angre', x: -0.4, y: -0.3, z: -0.56, w: 0.14 },
+  { id: 'reset', label: 'Nullstill', x: -0.4, y: -0.38, z: -0.56, w: 0.14 },
+  { id: 'center', label: 'Sentrer', x: 0.4, y: -0.3, z: -0.56, w: 0.14 },
 ];
 
 export class Table {
@@ -56,6 +66,14 @@ export class Table {
   private readonly spare: Stone[] = [];
   private readonly boardGroup = new Group();
   private readonly links: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  /** Sekunder siden buen ble tent. Negativ betyr at den venter på tur. */
+  private readonly lit: number[] = [];
+  private readonly sparks = new Sparks();
+  private readonly portal = this.makePortal();
+  private readonly shelf = this.makeShelf();
+  private celebrated: Reward | null = null;
+  private landed: Landing | null = null;
+  private wonFor = 0;
   private readonly panel = new TextSurface(1024, 460, COLORS.background);
   private readonly meter = new TextSurface(640, 48, COLORS.background);
   private readonly meterMesh = new Mesh(new PlaneGeometry(0.6, 0.045), new MeshBasicMaterial({ map: this.meter.texture, transparent: true }));
@@ -70,8 +88,10 @@ export class Table {
     const sun = new DirectionalLight(COLORS.white, 2);
     sun.position.set(0.5, 2, 1);
     scene.add(new AmbientLight(COLORS.white, 1.2), sun, this.makeStars(), this.root);
-    this.root.add(this.boardGroup, this.makeShelf(), this.makePortal(), this.makePanel());
-    this.meterMesh.position.set(0, 0.25, -1.29);
+    this.root.add(this.boardGroup, this.shelf, this.portal, this.makePanel());
+    this.boardGroup.add(this.sparks.points);
+    this.meterMesh.position.set(0, -0.53, -0.62);
+    this.meterMesh.lookAt(0, ROW_BELOW_EYES, 0);
     this.meterMesh.visible = false;
     this.root.add(this.meterMesh);
     for (const b of BUTTONS) this.addButton(b);
@@ -98,6 +118,10 @@ export class Table {
       this.levelKey = levelKey;
       this.buildLinks(tiles.length);
     }
+    const size = tileFor(tiles.length);
+    this.shelf.position.y = -size / 2 - 0.012;
+    this.advanceLinks(game, dt);
+    this.wonFor = solved ? this.wonFor + dt : 0;
     const ease = snap ? 1 : 1 - Math.exp(-dt * 16);
     const { preview, pending, selection } = gestures;
     const legal = pending === null ? null : applyMove(game.level.rules, { ...game.view, nextId: tiles.length }, pending);
@@ -112,7 +136,8 @@ export class Table {
       const home = slotPose(shown, tiles.length);
       const angle = home.angle + (offset?.along ?? 0) / RADIUS;
       const radius = RADIUS + (offset?.depth ?? 0) - (offset === undefined ? 0 : 0.03);
-      const lift = solved && !this.reducedMotion ? 0.015 : 0;
+      const since = this.lit[Math.min(i, tiles.length - 1 - i)] ?? this.lit[this.lit.length - 1] ?? HOP;
+      const lift = this.reducedMotion || since < 0 || since > HOP ? 0 : Math.sin((since / HOP) * Math.PI) * (solved ? 0.06 : 0.03);
       const target = new Vector3(Math.sin(angle) * radius, (offset?.y ?? 0) + lift, -Math.cos(angle) * radius);
       stone.group.position.lerp(target, offset === undefined ? ease : 1);
       stone.group.rotation.set(LEAN, -angle, 0, 'YXZ');
@@ -120,20 +145,62 @@ export class Table {
       const active = inSpan || offset !== undefined;
       const glow = active && legal?.ok === false ? COLORS.danger : active ? COLORS.glow : hover.has(i) ? COLORS.star : 0;
       stone.body.material.emissive.setHex(glow);
-      stone.group.scale.setScalar(active ? 1.12 : hover.has(i) ? 1.06 : 1);
+      stone.group.scale.setScalar((size / TILE) * (active ? 1.1 : hover.has(i) ? 1.05 : 1));
     });
 
-    this.links.forEach((link, i) => {
-      const a = tiles[i];
-      const b = tiles[tiles.length - 1 - i];
-      const lit = a !== undefined && b !== undefined && matches(a, b);
-      link.material.color.setHex(lit ? COLORS.success : COLORS.line);
-      link.material.opacity = lit ? 1 : 0.35;
-    });
+    this.showLanding(game);
+    this.sparks.update(dt);
+    const open = solved ? 1 : 0;
+    const glide = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 3);
+    this.portal.material.color.lerp(new Color(solved ? COLORS.white : COLORS.line), glide);
+    if (!this.reducedMotion) this.portal.scale.setScalar(this.portal.scale.x + (1 + open * 0.12 - this.portal.scale.x) * glide);
     this.drawPanel(game, pending?.type ?? null);
     this.meterMesh.visible = meter !== '';
     if (meter !== '') this.meter.draw([{ text: meter, size: 26, color: COLORS.inkMuted }]);
     this.drawButtons(game, gestures, hoverButton);
+  }
+
+  /** Hvert trekk gir litt gnist der steinene lander. Speiling gir mer, også når den ikke lager par. */
+  private showLanding({ landed, view }: QuestGame): void {
+    if (landed === this.landed) return;
+    this.landed = landed;
+    if (landed === null || this.reducedMotion) return;
+    for (let slot = landed.from; slot <= landed.to; slot++) {
+      const at = slotPose(slot, view.tiles.length);
+      this.sparks.burst(new Vector3(at.x, at.y, at.z + 0.03), landed.mirrored ? COLORS.glow : COLORS.star, landed.mirrored ? 14 : 5);
+    }
+  }
+
+  /** Tenner buene for like par, og feirer dem kjernen melder som nye. */
+  private advanceLinks(game: QuestGame, dt: number): void {
+    const { tiles } = game.view;
+    const { reward } = game;
+    const fresh = reward !== null && reward !== this.celebrated ? reward : null;
+    this.celebrated = reward;
+    this.links.forEach((link, i) => {
+      const a = tiles[i];
+      const b = tiles[tiles.length - 1 - i];
+      const pair = a !== undefined && b !== undefined && matches(a, b);
+      if (!pair) this.lit[i] = -Infinity;
+      else if (fresh?.solved === true) this.lit[i] = -i * PAIR_DELAY;
+      else if (fresh?.pairs.includes(i) === true) this.lit[i] = 0;
+      else if (this.lit[i] === -Infinity) this.lit[i] = HOP;
+      const before = this.lit[i] ?? -Infinity;
+      const now = before + dt;
+      this.lit[i] = now;
+      if (a !== undefined && !this.reducedMotion && before <= 0 && now > 0) {
+        for (const slot of [i, tiles.length - 1 - i]) {
+          const at = slotPose(slot, tiles.length);
+          this.sparks.burst(new Vector3(at.x, at.y, at.z + 0.03), symbolColor(a.symbol), game.view.solved ? 30 : 18);
+        }
+      }
+      const flash = pair ? Math.max(0, 1 - Math.max(0, now) / 0.9) : 0;
+      link.material.color.setHex(pair ? COLORS.success : COLORS.line).lerp(WHITE, flash);
+      link.material.opacity = pair ? 1 : 0.35;
+      const total = link.geometry.index?.count ?? 0;
+      const reach = !pair || this.reducedMotion ? 1 : Math.min(1, Math.max(0, now / SWEEP));
+      link.geometry.setDrawRange(0, Math.floor((total * reach) / 6) * 6);
+    });
   }
 
   slotWorld(slot: number, count: number): Vector3 {
@@ -184,7 +251,9 @@ export class Table {
       link.material.dispose();
       link.removeFromParent();
     }
+    this.lit.length = 0;
     for (let i = 0; i < Math.floor(count / 2); i++) {
+      this.lit.push(-Infinity);
       const a = slotPose(i, count);
       const b = slotPose(count - 1 - i, count);
       const reach = Math.abs(b.x - a.x);
@@ -193,7 +262,7 @@ export class Table {
         new Vector3(0, 0.1 + reach * 0.35, a.z - 0.12 - reach * 0.3),
         new Vector3(b.x, b.y - 0.03, b.z - 0.02)
       );
-      const link = new Mesh(new TubeGeometry(curve, 24, 0.003, 5), new MeshBasicMaterial({ transparent: true }));
+      const link = new Mesh(new TubeGeometry(curve, 32, 0.004, 5), new MeshBasicMaterial({ transparent: true }));
       this.links.push(link);
       this.boardGroup.add(link);
     }
@@ -204,9 +273,10 @@ export class Table {
     const muted = COLORS.inkMuted;
     const lines: TextLine[] = [];
     if (view.solved) {
+      const stars = this.reducedMotion ? view.stars : Math.min(view.stars, Math.floor(this.wonFor / STAR_DELAY));
       lines.push(
-        { text: 'Speilet er åpnet', size: 84, color: COLORS.success, display: true },
-        { text: '★'.repeat(view.stars) + '☆'.repeat(3 - view.stars), size: 84, color: COLORS.star },
+        { text: resultPresentation(view.stars, 0).title, size: 84, color: COLORS.success, display: true },
+        { text: '★'.repeat(stars) + '☆'.repeat(3 - stars), size: 110, color: COLORS.star },
         { text: `${view.movesUsed} trekk · mål ${level.target}`, size: 48, color: COLORS.ink },
       );
     } else {
@@ -250,8 +320,9 @@ export class Table {
   }
 
   private makePanel(): Mesh {
-    const mesh = new Mesh(new PlaneGeometry(0.98, 0.44), new MeshBasicMaterial({ map: this.panel.texture, transparent: true }));
-    mesh.position.set(0, 0.52, -1.3);
+    const mesh = new Mesh(new PlaneGeometry(0.6, 0.27), new MeshBasicMaterial({ map: this.panel.texture, transparent: true }));
+    mesh.position.set(0, -0.37, -0.68);
+    mesh.lookAt(0, ROW_BELOW_EYES, 0);
     return mesh;
   }
 
@@ -262,15 +333,15 @@ export class Table {
       new MeshBasicMaterial({ color: COLORS.panel, side: DoubleSide })
     );
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = -TILE / 2 - 0.012;
     return mesh;
   }
 
-  private makePortal(): Mesh {
+  private makePortal(): Mesh<PlaneGeometry, MeshBasicMaterial> {
     const map = new TextureLoader().load('./assets/mirror-realm.webp');
     map.colorSpace = SRGBColorSpace;
-    const mesh = new Mesh(new PlaneGeometry(2.6, 3.9), new MeshBasicMaterial({ map, color: COLORS.inkMuted }));
-    mesh.position.set(0, 0.7, -3.2);
+    const mesh = new Mesh(new PlaneGeometry(2.6, 3.9), new MeshBasicMaterial({ map, color: COLORS.line }));
+    // Speilet i bildet skal stå midt i buene, over steinene.
+    mesh.position.set(0, -0.2, -3.2);
     return mesh;
   }
 

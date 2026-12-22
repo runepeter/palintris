@@ -52,6 +52,43 @@ describe('QuestGame', () => {
     expect(texts.get('w3-01')).toContain('speile');
   });
 
+  it('roser bare trekk som gir nye par, og sier hvor nær spilleren er', () => {
+    const game = start();
+    game.play({ type: 'swap', a: 2, b: 3 });
+    expect(game.reward).toEqual({ pairs: [0, 1], solved: true });
+    game.next();
+    expect(game.reward).toBeNull();
+    // CACBB → CABCB → CABBC: først ved andre bytte får C maken sin ytterst.
+    game.play({ type: 'swap', a: 2, b: 3 });
+    expect(game.reward).toBeNull();
+    expect(game.message).toBe('0 av 2 par lyser');
+    game.play({ type: 'swap', a: 3, b: 4 });
+    expect(game.reward).toEqual({ pairs: [0], solved: false });
+    expect(game.message).toBe('Bare ett par igjen!');
+  });
+
+  it('viser hvilke steiner et godtatt trekk flyttet, men ikke for avviste trekk og angre', () => {
+    const game = start();
+    game.play({ type: 'swap', a: 0, b: 3 });
+    expect(game.landed).toBeNull();
+    game.play({ type: 'swap', a: 1, b: 2 });
+    expect(game.landed).toEqual({ from: 1, to: 2, mirrored: false });
+    game.play({ type: 'undo' });
+    expect(game.landed).toBeNull();
+  });
+
+  it('roser ikke angre, selv om det gir et par tilbake', () => {
+    const game = start();
+    game.play({ type: 'swap', a: 2, b: 3 });
+    game.next();
+    game.play({ type: 'swap', a: 2, b: 3 });
+    game.play({ type: 'swap', a: 3, b: 4 });
+    game.play({ type: 'swap', a: 0, b: 1 });
+    expect(game.reward).toBeNull();
+    game.play({ type: 'undo' });
+    expect(game.reward).toBeNull();
+  });
+
   it('forklarer et avvist trekk uten å bruke det', () => {
     const game = start();
     expect(game.play({ type: 'swap', a: 0, b: 3 })).toBe(false);

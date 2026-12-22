@@ -41,7 +41,7 @@ Kilder: [90 fps på Quest 2](https://developers.meta.com/vr/documentation/web/we
 
 ## VR-konseptet: kroppen er speilaksen
 
-Spilleren sitter midt foran en bue av edelstener i armlengdes avstand. Midten av rekken er rett foran brystet, så hvert par er én stein til venstre og én til høyre, like langt ut. Like par bindes sammen av en lysbue over bordet. Et palindrom er når alle buene lyser.
+Spilleren sitter midt foran en bue av edelstener i armlengdes avstand. Midten av rekken er rett foran ansiktet, litt under øyehøyde, så hvert par er én stein til venstre og én til høyre, like langt ut. Like par bindes sammen av en lysbue over bordet. Et palindrom er når alle buene lyser.
 
 | Trekk | Med to hender | Med én hånd |
 |---|---|---|
@@ -51,7 +51,8 @@ Spilleren sitter midt foran en bue av edelstener i armlengdes avstand. Midten av
 
 - **Hender og kontrollere** gir samme trekk. Steiner kan tas direkte eller på avstand med stråle.
 - **Komfort:** sittende, ingen kunstig bevegelse, alt innen ca. ±55°. Bordet stilles etter hodehøyden, og «Sentrer» flytter det.
-- **Lesbarhet:** 7 cm steiner på 60 cm avstand (ca. 6,5°). Tekst minst 1°.
+- **Lesbarhet:** Knapt 12 cm steiner på 65 cm avstand (ca. 10°). De krymper først når rekken har mer enn ti steiner. Tekst minst 1°.
+- **Respons:** hvert trekk gir gnister og vibrasjon. Nye par tenner buen, speiling gir ekstra gnister, og seier tenner parene utenfra og inn før stjernene kommer.
 - **Fargeblindhet:** hver stein har farge, form og bokstav, alltid på.
 - **Redusert bevegelse** følger `prefers-reduced-motion`. VR-klienten får eget domene og kan ikke lese webspillets innstilling.
 - **Ingen låsing til dagens verktøyregler:** VR-laget sender bare kommandoer og viser svaret fra kjernen. Kommer fast lengde, må gestlaget utvides: prototypen flytter en ramme i stedet for å velge to ender.

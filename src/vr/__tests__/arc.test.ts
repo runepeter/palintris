@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PITCH, RADIUS, rayToArc, slotAt, slotPose, toArc } from '../arc';
+import { pitchFor, RADIUS, rayToArc, slotAt, slotPose, tileFor, toArc } from '../arc';
 
 describe('buen', () => {
   it('legger paret i samme avstand på hver side av kroppen', () => {
@@ -18,6 +18,13 @@ describe('buen', () => {
     expect(Math.abs(slotPose(0, 13).angle)).toBeLessThan((55 * Math.PI) / 180);
   });
 
+  it('gir store steiner på dagens brett, og krymper dem først når rekken blir lang', () => {
+    expect(tileFor(4)).toBeGreaterThan(0.11);
+    expect(tileFor(8)).toBe(tileFor(4));
+    expect(tileFor(13)).toBeLessThan(tileFor(8));
+    for (const count of [4, 8, 13]) expect(tileFor(count)).toBeLessThan(pitchFor(count));
+  });
+
   it('finner igjen plassen fra steinens posisjon', () => {
     for (let i = 0; i < 8; i++) expect(slotAt(toArc(slotPose(i, 8)), 8)).toBe(i);
   });
@@ -26,7 +33,7 @@ describe('buen', () => {
     const p = toArc(slotPose(0, 4));
     expect(slotAt({ ...p, y: p.y + 0.3 }, 4)).toBeNull();
     expect(slotAt({ ...p, depth: 0.3 }, 4)).toBeNull();
-    expect(slotAt({ ...p, along: p.along - PITCH }, 4)).toBeNull();
+    expect(slotAt({ ...p, along: p.along - pitchFor(4) }, 4)).toBeNull();
   });
 
   it('treffer steinen strålen peker på', () => {

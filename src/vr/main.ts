@@ -7,7 +7,7 @@ import { getCampaignLevel } from '../content/campaign';
 import type { Command } from '../core/commands';
 import { createSolverPort } from '../scenes/services';
 import { COLORS } from '../theme/theme';
-import { rayToArc, slotAt, slotPose, toArc, type ArcPoint } from './arc';
+import { rayToArc, slotAt, slotPose, tileFor, toArc, type ArcPoint } from './arc';
 import { FrameMeter } from './frameMeter';
 import { BoardGestures, type HandId } from './gestures';
 import { QUEST_LEVELS, QuestGame } from './game';
@@ -19,8 +19,8 @@ import type { VrHook } from './hookTypes';
 const HEAD_HEIGHT = 1.2;
 /** Skjermen må vise både panelet og knappene samtidig; i VR snur spilleren hodet. */
 const SCREEN_FOV = 80;
-/** Litt romsligere enn steinen, for håndsporing bommer oftere enn en kontroller. */
-const NEAR_STONE = 0.06;
+/** Andel av steinens bredde. Romsligere enn steinen, for håndsporing bommer oftere enn en kontroller. */
+const NEAR_STONE = 0.7;
 const NEAR_BUTTON = 0.05;
 
 const params = new URLSearchParams(window.location.search);
@@ -52,7 +52,7 @@ const start = async (): Promise<void> => {
   const camera = new PerspectiveCamera(SCREEN_FOV, 1, 0.05, 30);
   const aimCamera = (): void => {
     camera.position.set(0, HEAD_HEIGHT, 0);
-    camera.lookAt(0, HEAD_HEIGHT - 0.2, -0.6);
+    camera.lookAt(0, HEAD_HEIGHT - 0.12, -0.6);
   };
   aimCamera();
   scene.add(camera);
@@ -80,7 +80,7 @@ const start = async (): Promise<void> => {
       const slot = slotAt(toArc(g), count);
       if (slot !== null) {
         const home = slotPose(slot, count);
-        if (g.distanceTo(new Vector3(home.x, home.y, home.z)) <= NEAR_STONE) return { kind: 'stone', slot, near: true };
+        if (g.distanceTo(new Vector3(home.x, home.y, home.z)) <= tileFor(count) * NEAR_STONE) return { kind: 'stone', slot, near: true };
       }
       for (const [id, mesh] of visibleButtons()) {
         const { width } = (mesh.geometry as unknown as { parameters: { width: number } }).parameters;
@@ -94,7 +94,7 @@ const start = async (): Promise<void> => {
     const button = buttons.find(([, m]) => m === hit?.object);
     if (button !== undefined) return { kind: 'button', id: button[0] };
     const at = rayPoint(p);
-    const slot = at === null || Math.abs(at.y) > NEAR_STONE ? null : slotAt(at, count);
+    const slot = at === null || Math.abs(at.y) > tileFor(count) * NEAR_STONE ? null : slotAt(at, count);
     return slot === null ? null : { kind: 'stone', slot, near: false };
   };
 
@@ -104,8 +104,10 @@ const start = async (): Promise<void> => {
       if (hand !== null) xr.pulse(hand, 0.8, 90);
       return;
     }
-    if (hand !== null) xr.pulse(hand, 0.4, 35);
-    if (game.view.solved) audio.playPalindrome();
+    if (game.reward !== null) for (const id of ['left', 'right'] as const) xr.pulse(id, game.reward.solved ? 0.9 : 0.6, game.reward.solved ? 260 : 80);
+    else if (hand !== null) xr.pulse(hand, 0.4, 35);
+    if (game.view.solved) audio.playAchievement();
+    else if (game.reward !== null) audio.playPalindrome();
     else if (cmd.type === 'swap') audio.playSwap();
     else if (cmd.type === 'rotate') audio.playRotate();
     else if (cmd.type === 'mirror') audio.playMirror();

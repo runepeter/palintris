@@ -118,6 +118,8 @@ const solveNext = (id: string, view: SessionView): MoveCommand => {
 
 for (const mode of ['controller', 'hand'] as const) {
   test(`alle brettene kan spilles i emulert Quest 2 med ${mode}`, async ({ page }) => {
+    // Nesten 800 steg som hver venter på flere bilder. Med full suite ved siden av holder ikke 60 s.
+    test.slow();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await enterVr(page, mode);
