@@ -87,3 +87,36 @@ test('tydelige trekk av gir en kortere seierssekvens', async ({ page }) => {
   await page.clock.runFor(1800);
   expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
 });
+
+const solveFirstBoard = async (page: Page): Promise<void> => {
+  await page.clock.install();
+  await page.goto('/?level=w1-01');
+  const h = hook(page);
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w1-01');
+  await dismissIntroIfVisible(page);
+  await pauseClock(page);
+  await tap(page, await h.slot(2));
+  await tap(page, await h.slot(3));
+  expect((await h.view()).solved).toBe(true);
+};
+
+for (const [name, skip] of [
+  ['trykk på brettet', (page: Page): Promise<void> => page.mouse.click(195, 420)],
+  ['mellomrom', (page: Page): Promise<void> => page.keyboard.press('Space')],
+] as const) {
+  test(`${name} hopper over resten av seierssekvensen`, async ({ page }) => {
+    await solveFirstBoard(page);
+    // Siste trekk får lande først, så spilleren ser løsningen.
+    await skip(page);
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => window.__palintris?.view().solved)).toBe(true);
+    await page.clock.runFor(600);
+    expect(await page.evaluate(() => window.__palintris?.view().solved)).toBe(true);
+    await skip(page);
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+    // Samme trykk skal ikke også velge noe på resultatskjermen.
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  });
+}
