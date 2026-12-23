@@ -43,6 +43,8 @@ export class ResultScene extends Phaser.Scene {
   private copied: 'idle' | 'ok' | 'fail' = 'idle';
   /** Sann etter første build; en resize skal tegne stjernene statisk uten å gjenta tweens/effekter. */
   private celebrated = false;
+  /** Det hovedknappen gjør; Enter og mellomrom gjør det samme. */
+  private primary: () => void = () => undefined;
 
   /** Fast referanse, så teardown kan koble den av den globale ScaleManager. */
   private readonly onResize = (): void => this.rebuild();
@@ -72,6 +74,9 @@ export class ResultScene extends Phaser.Scene {
   create(): void {
     this.build();
     guardAfterSkip(this, this.skipped);
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && this.input.enabled) this.primary();
+    });
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
   }
@@ -164,16 +169,14 @@ export class ResultScene extends Phaser.Scene {
     const isFree = this.mode === 'free';
     const canContinue = nextLevel !== null && (isFree || (this.mode === 'campaign' ? s.modes.campaign.isUnlocked(nextLevel) : this.outcome.nextUnlocked));
     const toWorldMap = this.mode === 'campaign' || isFree;
+    this.primary = (): void => {
+      if (canContinue && nextLevel !== null) this.scene.start(SCENE.board, { mode: this.mode, levelId: nextLevel });
+      else this.scene.start(toWorldMap ? SCENE.worldMap : SCENE.menu, toWorldMap ? { world } : undefined);
+    };
     makeButton(this, {
       x: buttonsX, y: buttonsTop, width: 268, height: 58,
       label: canContinue ? (this.mode === 'sticky' ? 'Neste prøvebrett  →' : 'Neste speil  →') : toWorldMap ? 'Til verdenskartet  →' : 'Til menyen  →', accent,
-      onClick: () => {
-        if (canContinue && nextLevel !== null) {
-          this.scene.start(SCENE.board, { mode: this.mode, levelId: nextLevel });
-        } else {
-          this.scene.start(toWorldMap ? SCENE.worldMap : SCENE.menu, toWorldMap ? { world } : undefined);
-        }
-      },
+      onClick: this.primary,
     });
     if (this.mode === 'campaign' && trial !== undefined && trial.id === 'journey-quota-01' && journeyTrialUnlocked('journey-quota-02', s.store.data)) {
       makeButton(this, { x: buttonsX, y: buttonsTop + 126, width: 268, height: 44, label: 'Øv mer: Spar flyttene', labelSize: 14, accent: COLORS.line,
@@ -241,9 +244,10 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private buildDailyButtons(cx: number, top: number, accent: number, landscape: boolean): void {
+    this.primary = (): void => void this.scene.start(SCENE.board, { mode: 'daily' });
     makeButton(this, {
       x: cx, y: top, width: 268, height: 58, label: 'Nytt forsøk  →', accent,
-      onClick: () => this.scene.start(SCENE.board, { mode: 'daily' }),
+      onClick: this.primary,
     });
     const share = sharedAttempt(services(this).store.data.daily.attempts, this.levelId);
     const text = share === undefined ? null : dailyShareText(share);

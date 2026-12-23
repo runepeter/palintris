@@ -135,3 +135,33 @@ test('raskt dobbelttrykk stopper på resultatet; et senere trykk går videre', a
   await page.clock.runFor(200);
   expect(await page.evaluate(() => window.__palintris !== undefined)).toBe(true);
 });
+
+for (const key of ['Enter', 'Space'] as const) {
+  test(`${key} på resultatskjermen starter neste speil, men ikke rett etter at seieren ble hoppet over`, async ({ page }) => {
+    await solveFirstBoard(page);
+    await page.clock.runFor(700);
+    await page.keyboard.press(key);
+    await page.clock.runFor(150);
+    expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+    await page.keyboard.press(key);
+    await page.clock.runFor(600);
+    expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+    await page.keyboard.press(key);
+    await page.clock.runFor(200);
+    expect(await page.evaluate(() => window.__palintris?.levelId)).toBe('w1-02');
+  });
+}
+
+test('en tast som holdes inne fra seieren, starter ikke neste speil', async ({ page }) => {
+  await solveFirstBoard(page);
+  await page.clock.runFor(700);
+  await page.keyboard.down('Enter');
+  await page.clock.runFor(150);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  await page.clock.runFor(600);
+  // Et gjentatt trykk på samme tast sendes med repeat satt.
+  await page.keyboard.down('Enter');
+  await page.clock.runFor(200);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  await page.keyboard.up('Enter');
+});
