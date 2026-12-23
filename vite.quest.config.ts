@@ -14,11 +14,12 @@ const serveAtRoot: Plugin = {
 /** Filene appen på brillene trenger. De ligger utenfor `public`, så webspillet ikke får dem. */
 const questApp: Plugin = {
   name: 'quest-app',
+  apply: 'build',
   transformIndexHtml: () => [{ tag: 'link', attrs: { rel: 'manifest', href: './manifest.webmanifest' }, injectTo: 'head' }],
   generateBundle() {
     for (const file of readdirSync('quest-app/site', { recursive: true, encoding: 'utf8' })) {
       const path = `quest-app/site/${file}`;
-      if (statSync(path).isFile()) this.emitFile({ type: 'asset', fileName: file, source: readFileSync(path) });
+      if (!file.endsWith('.DS_Store') && statSync(path).isFile()) this.emitFile({ type: 'asset', fileName: file, source: readFileSync(path) });
     }
   },
 };

@@ -8,10 +8,10 @@ sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 
 if [ ! -f "$key" ]; then
   echo "Lager signeringsnøkkelen i $key. Velg et passord på minst seks tegn."
+  # Nøkkelen skal aldri være lesbar for andre, heller ikke mens den lages.
+  umask 077
   mkdir -p "$(dirname "$key")"
-  chmod 700 "$(dirname "$key")"
   "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -alias android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Palintris"
-  chmod 600 "$key"
   echo "Ta sikkerhetskopi av $key og passordet."
 fi
 
