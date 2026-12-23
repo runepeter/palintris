@@ -1185,6 +1185,8 @@ export class BoardScene extends Phaser.Scene {
       this.finishBlitz();
       return;
     }
+    // Hoppet spilleren over brettet, er forklaringen også sett; ellers sto klokken stille på neste.
+    if (this.introSpec?.id === FIRST_TOOLS_ID) services(this).store.update((d) => markIntroSeen(d, FIRST_TOOLS_ID));
     this.loadBoard(services(this).modes.blitz.load(BLITZ_NEXT));
   }
 
@@ -1215,6 +1217,8 @@ export class BoardScene extends Phaser.Scene {
   private firstToolsSpec(): IntroSpec | null {
     const ops = this.level.rules.allowedOps;
     if (this.modeKind !== 'daily' && this.modeKind !== 'blitz') return null;
+    // På et påbegynt dagsbrett går klokken alt.
+    if (this.commands.length > 0) return null;
     if ((!ops.has('rotate') && !ops.has('mirror')) || this.hasLearnedSegments()) return null;
     return { ...helpSpec(ops), id: FIRST_TOOLS_ID };
   }
