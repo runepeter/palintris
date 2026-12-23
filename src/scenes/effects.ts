@@ -226,13 +226,13 @@ export class Effects {
     });
   }
 
-  starFall(count: number): void {
+  starFall(count: number, depth = 800): void {
     if (this.reduced) return;
     const w = screenWidth(this.scene);
     for (let i = 0; i < count; i++) {
       const star = this.scene.add
         .text(Math.random() * w, -20, '★', { resolution: PIXEL_RATIO, fontSize: '24px', color: cssColor(COLORS.star) })
-        .setDepth(800);
+        .setDepth(depth);
       this.scene.tweens.add({
         targets: star,
         y: screenHeight(this.scene) + 30,
