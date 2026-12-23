@@ -105,7 +105,7 @@ export class ExpeditionScene extends Phaser.Scene {
     } else if (finished && state !== null) {
       this.drawSigil(actionX, areaTop + areaHeight * 0.16, 34, phase === 'won' ? COLORS.star : COLORS.inkMuted);
       this.label(actionX, areaTop + areaHeight * 0.38, phase === 'won' ? 'Speilet er helt igjen.' : 'Portalen lukker seg.', 23, COLORS.ink, panelW);
-      this.label(actionX, areaTop + areaHeight * 0.56, `${state.score} poeng · ${phase === 'won' ? 9 : state.floor - 1}/9 rom\nRekord ${mode.records.bestScore} · ${mode.records.wins} seire`, 16, COLORS.star, panelW);
+      this.label(actionX, areaTop + areaHeight * 0.56, `${state.score} poeng · ${phase === 'won' ? 9 : state.floor - 1}/9 rom\nRekord ${mode.records.bestScore} · ${mode.records.wins} ${mode.records.wins === 1 ? 'seier' : 'seire'}`, 16, COLORS.star, panelW);
       this.label(actionX, areaTop + areaHeight * 0.75, phase === 'won' ? 'En ny reise. Nye relikvier. En høyere rekord.' : 'Prøv en tryggere vei eller bygg andre relikvier.', 12, COLORS.inkMuted, panelW);
       this.button('restart', actionX, areaBottom - 20, panelW - 12, 'En ny ekspedisjon  →', () => { mode.start(crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now()); this.build(); }, COLORS.star);
     }
@@ -143,7 +143,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(COLORS.panel, 0.98).fillRoundedRect(x - width / 2, y - height / 2, width, height, 12);
     g.lineStyle(1, COLORS.glow, 0.48).strokeRoundedRect(x - width / 2, y - height / 2, width, height, 12);
-    this.label(x - width / 2 + 27, y, relic.glyph, 25, COLORS.star, 45);
+    this.label(x - width / 2 + 27, y, relic.glyph, relic.glyph.length > 2 ? 16 : 25, COLORS.star, 45);
     this.label(x + 15, y - height * 0.22, relic.name, 16, COLORS.ink, width - 80);
     this.label(x + 15, y + height * 0.19, relic.description, height < 76 ? 11 : 12, COLORS.inkMuted, width - 80);
     const zone = this.add.zone(x, y, width, Math.max(44, height)).setInteractive({ useHandCursor: true }).setName(`relic-${id}`);
