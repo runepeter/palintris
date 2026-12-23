@@ -147,3 +147,19 @@ test('angre og reset avbryter ikke en tydelig trekkanimasjon', async ({ page }) 
   expect(await h.busy()).toBe(false);
   expect((await h.view()).movesUsed).toBe(2);
 });
+
+test('verktøymenyen dekker ikke brikkene som er valgt', async ({ page }) => {
+  await page.goto('/?level=w4-05');
+  const h = hook(page);
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w4-05');
+  await dismissIntroIfVisible(page);
+  await h.waitIdle();
+  const { slots, tile } = await h.screenLayout();
+  await tap(page, await h.slot(0));
+  await tap(page, await h.slot(2));
+  const menu = await h.menu();
+  expect(menu).not.toBeNull();
+  const top = Math.min(...slots.slice(0, 3).map((slot) => slot.y)) - tile / 2;
+  // Knappene er 50 px høye.
+  for (const item of menu ?? []) expect(item.y + 25).toBeLessThan(top);
+});

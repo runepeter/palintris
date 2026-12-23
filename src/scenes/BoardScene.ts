@@ -35,7 +35,7 @@ import { speilglimtHandLayout, speilglimtInstruction, type HandBox, type Speilgl
 import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
 import { Effects } from './effects';
 import { introHeight, IntroOverlay } from './IntroOverlay';
-import { SegmentMenu } from './SegmentMenu';
+import { BUTTON_H, SegmentMenu } from './SegmentMenu';
 import { services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
 import { TileView } from './TileView';
@@ -984,14 +984,14 @@ export class BoardScene extends Phaser.Scene {
     this.wildGhost.setPosition(s.x, s.y);
   }
 
-  /** Menyen legges over den øverste brikka i segmentet. */
+  /** Menyen legges over den øverste brikka i segmentet, klar av rammen rundt den. */
   private segmentAnchor(from: number, to: number): { x: number; y: number } {
     const a = this.layout.slots[from];
     const b = this.layout.slots[to];
     if (a === undefined || b === undefined) return { x: screenWidth(this) / 2, y: screenHeight(this) / 2 };
     const p1 = this.screenPoint(a.x, a.y);
     const p2 = this.screenPoint(b.x, b.y);
-    return { x: (p1.x + p2.x) / 2, y: Math.min(p1.y, p2.y) - this.layout.tile * this.layout.scale * 0.8 };
+    return { x: (p1.x + p2.x) / 2, y: Math.min(p1.y, p2.y) - this.layout.tile * this.layout.scale / 2 - BUTTON_H / 2 - SPACE.md };
   }
 
   private key(e: KeyboardEvent): void {
