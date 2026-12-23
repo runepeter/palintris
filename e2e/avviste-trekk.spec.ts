@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
-import { drag, hook } from './helpers';
+import { hook, pauseAnimationClock } from './helpers';
 import { startJourney } from './menu-navigation';
 
 type BoardWindow = Window & { rejectScene: Phaser.Scene };
@@ -40,19 +40,33 @@ const hint = (page: Page, text: string): Promise<{ left: number; right: number }
 test('drag til en brikke som ikke er nabo, forklares uten å koste trekk', async ({ page }) => {
   await enter(page, 'w1-04');
   const h = hook(page);
-  await drag(page, await h.slot(0), await h.slot(2));
-  await expect.poll(() => hint(page, 'Ikke naboer')).not.toBeNull();
+  const from = await h.slot(0);
+  const to = await h.slot(2);
+  // Teksten toner ut etter 620 ms; klokken står stille til den er lest.
+  await pauseAnimationClock(page);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.clock.runFor(16);
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2);
+  await page.clock.runFor(16);
+  await page.mouse.move(to.x, to.y);
+  await page.mouse.up();
+  await page.clock.runFor(32);
+  expect(await hint(page, 'Ikke naboer')).not.toBeNull();
   expect((await h.view()).movesUsed).toBe(0);
 });
 
 test('lang feiltekst ved kanten holder seg på skjermen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await enter(page, 'w1-04');
+  await pauseAnimationClock(page);
   await page.keyboard.press('Shift+ArrowRight');
+  await page.clock.runFor(32);
   await page.keyboard.press('q');
+  await page.clock.runFor(32);
   const text = 'Ikke på dette brettet · Tillatt: Bytt naboer';
-  await expect.poll(() => hint(page, text)).not.toBeNull();
   const box = await hint(page, text);
+  expect(box).not.toBeNull();
   expect(box?.left).toBeGreaterThanOrEqual(0);
   expect(box?.right).toBeLessThanOrEqual(360);
 });

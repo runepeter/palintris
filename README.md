@@ -50,6 +50,19 @@ npm run e2e:release   # statisk produksjonsbuild i Chromium og WebKit
 npm run build:campaign  # regenerer kampanjenivåene
 ```
 
+## VR (Meta Quest)
+
+Egen klient i `quest.html` og `src/vr`, bygget med three.js og WebXR på samme spillkjerne. Første skive har fem brett.
+Den bygges til `dist-quest` og publiseres ikke sammen med webspillet.
+
+```bash
+npm run dev:quest     # http://127.0.0.1:5180/quest.html, spill med mus
+npm run build:quest   # bygg til dist-quest
+npm run e2e:quest     # røyktest av det ferdige bygget
+```
+
+Se [plan og plattformvalg](docs/quest-plan.md) og [test og utrulling](docs/quest-test-og-utrulling.md).
+
 ## Struktur
 
 - `src/core` – ren spillogikk uten Phaser: brikker, trekk, regler, løser, poengsum,
@@ -61,6 +74,7 @@ npm run build:campaign  # regenerer kampanjenivåene
 - `src/theme` – farger, fonter og andre designtokens.
 - `src/audio` – lyd og musikk.
 - `src/scenes` – Phaser-scener (meny, brett, verdenskart, resultater, innstillinger).
+- `src/vr` – VR-klienten: bue, gester, WebXR-inndata og three.js-scenen.
 - `scripts` – frittstående verktøy, blant annet kampanjegeneratoren.
 - `e2e` – Playwright-spesifikasjoner som kjører mot en ekte dev-server.
 
