@@ -195,3 +195,17 @@ test('Daglig på mål fører videre til reisen; ellers er nytt forsøk hovedvalg
   await clickText(page, 'Fortsett reisen  →');
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-04');
 });
+
+test('Enter på Blitz-resultatet starter en ny runde, men ikke med trykket som var på vei da tiden gikk ut', async ({ page }) => {
+  await page.clock.install();
+  await enter(page, [], ['w1-01'], 'w1-01');
+  await showResult(page, 'BlitzResult', { solved: 1, best: 5, isNewBest: false });
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1));
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(50);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  await page.clock.runFor(600);
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(200);
+  expect(await page.evaluate(() => window.__palintris?.mode)).toBe('blitz');
+});
