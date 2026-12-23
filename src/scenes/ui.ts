@@ -127,7 +127,7 @@ export const isFreshKey = (e: KeyboardEvent): boolean => {
 /** Enter og mellomrom gjør det samme som skjermens hovedknapp. */
 export const onPrimaryKey = (scene: Phaser.Scene, action: () => void): void => {
   scene.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-    if (isFreshKey(e) && (e.code === 'Enter' || e.code === 'Space') && scene.input.enabled) action();
+    if (isFreshKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Enter' || e.code === 'Space') && scene.input.enabled) action();
   });
 };
 
