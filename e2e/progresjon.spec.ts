@@ -156,8 +156,42 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }
     expect(shown).toContain('Speilverdenen er åpen');
     expect(shown).toContain('★ 270 av 270 stjerner i alle 6 verdener');
     expect(shown).not.toContain('Verdenskart');
-    expect(shown).not.toContain('FØRSTE SEIER');
+    expect(shown).not.toContain('NYTT SPEIL ÅPNET');
     await clickText(page, 'Utfordringer');
     await expect.poll(() => texts(page)).toContain('UTFORDRINGER');
   });
 }
+
+const showResult = async (page: Page, scene: string, data: object): Promise<string[]> => {
+  await page.evaluate(({ key, value }) => { (window as unknown as SceneWindow).progressScene.scene.start(key, value); }, { key: scene, value: data });
+  await page.waitForFunction(() => window.__palintris === undefined);
+  await waitForSceneFrame(page);
+  return texts(page);
+};
+const outcome = (stars: number, previousStars = 0): object => ({ stars, previousStars, nextLevelId: null, nextUnlocked: false, worldJustUnlocked: null });
+
+test('resultatet sier hvilket nivå som er åpnet', async ({ page }) => {
+  await enter(page, levelIds(1, 7), ['w1-01'], 'w1-08');
+  const shown = await showResult(page, 'Result', { mode: 'campaign', levelId: 'w1-07', outcome: outcome(3), movesUsed: 1, target: 1 });
+  expect(shown).toContain('VERDEN 1  ·  NIVÅ 7');
+  expect(shown).toContain('NYTT SPEIL ÅPNET');
+});
+
+for (const [solved, title] of [[0, 'Tiden løp fra deg'], [3, 'Godt spilt']] as const) {
+  test(`Blitz med ${solved} løste sier «${title}»`, async ({ page }) => {
+    await enter(page, [], ['w1-01'], 'w1-01');
+    expect(await showResult(page, 'BlitzResult', { solved, best: 5, isNewBest: false })).toContain(title);
+  });
+}
+
+test('Daglig på mål fører videre til reisen; ellers er nytt forsøk hovedvalget', async ({ page }) => {
+  await enter(page, levelIds(1, 3), ['w1-01'], 'w1-04');
+  const daily = (stars: number): object => ({ mode: 'daily', levelId: 'daily', outcome: outcome(stars), movesUsed: 3, target: 2, timeMs: 1000 });
+  const two = await showResult(page, 'Result', daily(2));
+  expect(two).toContain('Nytt forsøk  →');
+  expect(two).not.toContain('Fortsett reisen  →');
+  const three = await showResult(page, 'Result', daily(3));
+  expect(three).toContain('Nytt forsøk');
+  await clickText(page, 'Fortsett reisen  →');
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w1-04');
+});

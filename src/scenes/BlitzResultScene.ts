@@ -64,7 +64,7 @@ export class BlitzResultScene extends Phaser.Scene {
     makeLabel(this, summaryX, titleY - 36, 'BLITZ  ·  TIDEN ER UTE', {
       size: 10, color: COLORS.star, font: 'body', bold: true,
     }).setLetterSpacing(2.2);
-    makeLabel(this, summaryX, titleY, this.isNewBest ? 'Ny rekord' : 'Sterk runde', {
+    makeLabel(this, summaryX, titleY, this.isNewBest ? 'Ny rekord' : this.solved === 0 ? 'Tiden løp fra deg' : 'Godt spilt', {
       size: landscape ? 32 : Math.min(40, w * 0.1), color: COLORS.ink, bold: true,
     }).setShadow(0, 3, cssColor(COLORS.shadow), 8, true, true);
     this.buildScoreSeal(summaryX, summaryY, accent, animate, reducedMotion);
