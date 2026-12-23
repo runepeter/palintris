@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { hook, tap } from './helpers';
 import type Phaser from 'phaser';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
-import { openExpedition } from './menu-navigation';
+import { openExpedition, waitForSceneFrame } from './menu-navigation';
 
 type ExpeditionUi = { phase: string; buttons: { id: string; x: number; y: number }[] };
 const ui = (page: Page): Promise<ExpeditionUi | null> => page.evaluate(() =>
@@ -168,6 +168,8 @@ test('liv krever bekreftelse, siste liv avslutter, ny reise fungerer', async ({ 
       await tap(page, (await hook(page).zones()).reset);
       await page.screenshot({ path: testInfo.outputPath('sacrifice-confirm.png') });
     }
+    // Dialogen må være tegnet før knappen kan treffes.
+    await waitForSceneFrame(page);
     await page.mouse.click(283, 475);
     await expect.poll(async () => (await ui(page))?.phase).toBe(lives === 1 ? 'lost' : 'route');
   }
@@ -254,6 +256,7 @@ test('et rom som gjenopptas uten trekk igjen, viser blindveien', async ({ page }
   await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
   const h = hook(page);
   expect((await h.view()).budgetLeft).toBe(0);
+  expect(await h.introVisible()).toBe(false);
   await expect.poll(() => h.bannerVisible()).toBe(true);
 });
 
