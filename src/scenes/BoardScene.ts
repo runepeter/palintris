@@ -1112,14 +1112,14 @@ export class BoardScene extends Phaser.Scene {
         const rendered = this.tiles.get(tile.id);
         return rendered === undefined ? [] : [rendered];
       });
-      const finish = (): void => {
+      const finish = (skipped: boolean): void => {
         if (this.finishVictory === null) return;
         this.finishVictory = null;
         const next = this.modeKind === 'expedition' ? SCENE.expedition : this.scene.get(SCENE.result) !== null ? SCENE.result : SCENE.menu;
-        this.scene.start(next, { mode: this.modeKind, levelId: this.levelId, outcome, movesUsed, target: this.level.target, timeMs });
+        this.scene.start(next, { mode: this.modeKind, levelId: this.levelId, outcome, movesUsed, target: this.level.target, timeMs, skipped });
       };
-      this.finishVictory = finish;
-      this.effects.clearBoard(tiles, services(this).settings().clearAnimations, finish, (i) => {
+      this.finishVictory = (): void => finish(true);
+      this.effects.clearBoard(tiles, services(this).settings().clearAnimations, () => finish(false), (i) => {
         const slot = this.layout.slots[i];
         return slot === undefined ? undefined : this.screenPoint(slot.x, slot.y);
       });

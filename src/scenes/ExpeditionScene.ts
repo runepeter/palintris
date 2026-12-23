@@ -4,7 +4,7 @@ import { EXPEDITION_ROOMS, RELICS, type RelicId, type RouteKind } from '../game/
 import { COLORS, EASING } from '../theme/theme';
 import { makeBackdrop } from './art';
 import { services } from './services';
-import { makeButton, makeLabel, SCENE } from './ui';
+import { guardAfterSkip, makeButton, makeLabel, SCENE } from './ui';
 import { screenHeight, screenWidth } from './viewport';
 
 import type {} from './hookTypes';
@@ -17,8 +17,11 @@ export class ExpeditionScene extends Phaser.Scene {
 
   constructor() { super(SCENE.expedition); }
 
-  create(): void {
+  create(data: { readonly skipped?: boolean } = {}): void {
     this.build();
+    guardAfterSkip(this, data.skipped === true);
+    // Phaser beholder forrige data når scenen startes uten.
+    this.sys.settings.data = {};
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize);
