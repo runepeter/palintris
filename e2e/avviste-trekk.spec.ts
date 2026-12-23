@@ -69,6 +69,8 @@ test('bytte av like brikker er gratis og blir forklart', async ({ page }) => {
   await page.mouse.click(to.x, to.y);
   await page.clock.runFor(32);
   expect(await hint(page, 'Ingen endring · trekket er gratis')).not.toBeNull();
+  await page.clock.runFor(1000);
+  expect(await hint(page, 'Ingen endring · trekket er gratis')).not.toBeNull();
   expect(await h.view()).toMatchObject({ movesUsed: 0, canUndo: false });
 });
 
