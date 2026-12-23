@@ -62,9 +62,19 @@ describe('forklaring av blindvei', () => {
     ['brikker som ikke går opp', 'ABCB', 2, 'Brikkene går ikke opp i par'],
     ['ett trekk igjen', 'AABB', 1, 'Ett trekk er ikke nok'],
     ['flere trekk igjen', 'AABBCC', 2, '2 trekk er ikke nok'],
+    ['låst brikke, der årsaken er usikker', 'aABB', 3, 'Ingen vei videre herfra'],
   ])('%s', (_name, tiles, budgetLeft, title) => {
     expect(deadEndTitle({ tiles: tilesFromString(tiles), hand: none, budgetLeft })).toBe(title);
   });
+});
+
+it('blindvei på kvotebrett skylder ikke på antall trekk', () => {
+  const [first, ...rest] = tilesFromString('AABB');
+  if (first === undefined) throw new Error('Mangler brikke');
+  const title = (movesLeft: number): string =>
+    deadEndTitle({ tiles: [{ ...first, movesLeft }, ...rest], hand: { wild: 0, remove: 0 }, budgetLeft: 4 });
+  expect(title(0)).toBe('En brikke er tom for flytt');
+  expect(title(1)).toBe('Ingen vei videre herfra');
 });
 
 describe('forklaring av sterke forsøk', () => {

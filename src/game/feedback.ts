@@ -55,6 +55,9 @@ export const moveFeedback = (before: readonly Tile[], after: readonly Tile[], pr
 export const deadEndTitle = (view: { readonly tiles: readonly Tile[]; readonly hand: Hand; readonly budgetLeft: number }): string => {
   if (view.budgetLeft <= 0) return 'Tom for trekk';
   if (!canBecomePalindrome(view.tiles, view.hand)) return 'Brikkene går ikke opp i par';
+  if (view.tiles.some((tile) => tile.movesLeft === 0)) return 'En brikke er tom for flytt';
+  // Her kan også låser, kvoter eller lenker stenge veien, så flere trekk er ikke sikkert nok.
+  if (view.tiles.some((tile) => tile.locked || tile.movesLeft !== undefined || tile.sticky === true)) return 'Ingen vei videre herfra';
   return view.budgetLeft === 1 ? 'Ett trekk er ikke nok' : `${view.budgetLeft} trekk er ikke nok`;
 };
 
