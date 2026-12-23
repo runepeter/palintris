@@ -5,7 +5,7 @@ import { audio } from '../audio/sound';
 import { COLORS, cssColor, durations, EASING } from '../theme/theme';
 import { Effects } from './effects';
 import { services } from './services';
-import { makeButton, makeLabel, SCENE } from './ui';
+import { guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
 
 interface BlitzResultData {
   readonly solved: number;
@@ -41,10 +41,17 @@ export class BlitzResultScene extends Phaser.Scene {
 
   create(): void {
     this.build();
+    // Tiden går ut midt i et trekk; det trykket skal ikke starte en ny runde.
+    guardAfterSkip(this, true);
+    onPrimaryKey(this, () => this.again());
     if (this.isNewBest) audio.playAchievement();
     else audio.playFailure();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
+  }
+
+  private again(): void {
+    this.scene.start(SCENE.board, { mode: 'blitz' });
   }
 
   private build(): void {
@@ -81,7 +88,7 @@ export class BlitzResultScene extends Phaser.Scene {
     makeButton(this, {
       x: buttonsX, y: buttonsTop, width: 268, height: 58, label: 'Én runde til  →', accent,
       enabled: this.scene.get(SCENE.board) !== null,
-      onClick: () => this.scene.start(SCENE.board, { mode: 'blitz' }),
+      onClick: () => this.again(),
     });
     makeButton(this, {
       x: buttonsX, y: buttonsTop + 70, width: BUTTON_W, height: 44, label: 'Til menyen', labelSize: 13, accent: COLORS.line,
