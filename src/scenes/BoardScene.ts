@@ -12,7 +12,7 @@ import { makeTile, WILD_SYMBOL } from '../core/tiles';
 import { BLITZ, BlitzClock, blitzBonusMs } from '../game/blitz';
 import { mmss } from '../game/daily';
 import { ActivePlayClock } from '../game/mastery';
-import { blitzUrgency, harmonyProgress, moveFeedback } from '../game/feedback';
+import { blitzUrgency, deadEndTitle, harmonyProgress, moveFeedback } from '../game/feedback';
 import type { GestureState, HintReason, Intent, Target } from '../game/gestures';
 import { GestureMachine } from '../game/gestures';
 import { intentToCommand } from '../game/intents';
@@ -177,7 +177,7 @@ export class BoardScene extends Phaser.Scene {
   private lastSize: { w: number; h: number } | null = null;
   /** De viste HUD-linjene, så en klokke som tikker bare bygger HUD-en når teksten endrer seg. */
   private hudText: string | null = null;
-  private handCache: { wild: number; remove: number; canUndo: boolean } | null = null;
+  private handCache: { wild: number; remove: number; canUndo: boolean; canReset: boolean } | null = null;
   private view!: SessionView;
   private harmony = { matched: 0, total: 0 };
   private flow = 0;
@@ -1058,7 +1058,8 @@ export class BoardScene extends Phaser.Scene {
     g.fillRoundedRect(-w / 2, -BANNER_H / 2, w, BANNER_H, RADIUS.panel);
     g.lineStyle(3, COLORS.danger, 1);
     g.strokeRoundedRect(-w / 2, -BANNER_H / 2, w, BANNER_H, RADIUS.panel);
-    const title = makeLabel(this, 0, -SPACE.md, 'Ingen vei videre herfra', { size: 20, color: COLORS.danger, bold: true });
+    const title = makeLabel(this, 0, -SPACE.md, deadEndTitle(this.view), { size: 20, color: COLORS.danger, bold: true });
+    title.setScale(Math.min(1, (w - SPACE.xl) / title.width));
     const sub = makeLabel(this, 0, SPACE.lg, this.modeKind === 'expedition' ? 'Ofre ett liv for å prøve rommet igjen' : 'Angre eller start på nytt', { size: 15, color: COLORS.inkMuted, font: 'body' });
     const x = contentLeft(this) + contentWidth(this) / 2;
     this.banner = this.add.container(x, HUD_HEIGHT + SPACE.xl + BANNER_H / 2, [g, title, sub]).setDepth(25);
@@ -1320,8 +1321,9 @@ export class BoardScene extends Phaser.Scene {
     }
     const hand = this.handCache;
     const h = this.view.hand;
-    if (resized || hand === null || hand.wild !== h.wild || hand.remove !== h.remove || hand.canUndo !== this.view.canUndo) {
-      this.handCache = { wild: h.wild, remove: h.remove, canUndo: this.view.canUndo };
+    const canReset = this.view.movesUsed > 0;
+    if (resized || hand === null || hand.wild !== h.wild || hand.remove !== h.remove || hand.canUndo !== this.view.canUndo || hand.canReset !== canReset) {
+      this.handCache = { wild: h.wild, remove: h.remove, canUndo: this.view.canUndo, canReset };
       this.buildHand();
     }
   }
@@ -1694,6 +1696,7 @@ export class BoardScene extends Phaser.Scene {
         label: skip ? 'Hopp over' : 'Nullstill',
         labelSize: SKIP_LABEL,
         accent: COLORS.danger,
+        enabled: skip || this.view.movesUsed > 0,
         onClick: () => {
           if (this.inputLocked || this.pendingTweens > 0) return;
           if (skip) this.skipBlitz();
@@ -1855,7 +1858,7 @@ export class BoardScene extends Phaser.Scene {
     }
     this.hand.add(makeButton(this, { ...layout.undo, label: 'Angre', labelSize: 15, accent: COLORS.inkMuted, enabled: this.view.canUndo,
       onClick: () => { if (this.inputLocked || this.pendingTweens > 0) return; this.dispatch({ type: 'undo' }); audio.playUndo(); } }));
-    this.hand.add(makeButton(this, { ...layout.reset, label: 'Nullstill', labelSize: 15, accent: COLORS.danger,
+    this.hand.add(makeButton(this, { ...layout.reset, label: 'Nullstill', labelSize: 15, accent: COLORS.danger, enabled: this.view.movesUsed > 0,
       onClick: () => { if (this.inputLocked || this.pendingTweens > 0) return; this.dispatch({ type: 'reset' }); } }));
     this.updateSpeilglimtButton();
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tilesFromString } from '../../core/tiles';
-import { activeLevelInWorld, attemptFeedbackText, blitzUrgency, campaignSummary, moveFeedback, resultPresentation } from '../feedback';
+import { activeLevelInWorld, attemptFeedbackText, blitzUrgency, campaignSummary, deadEndTitle, moveFeedback, resultPresentation } from '../feedback';
 
 describe('game feedback', () => {
   it('teller speilpar og finner par som nettopp kom i harmoni', () => {
@@ -52,6 +52,18 @@ describe('game feedback', () => {
     expect(activeLevelInWorld(1, {})).toBe(1);
     expect(activeLevelInWorld(1, { 'w1-01': 3, 'w1-02': 1 })).toBe(3);
     expect(activeLevelInWorld(1, Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`w1-${String(i + 1).padStart(2, '0')}`, 1])))).toBeNull();
+  });
+});
+
+describe('forklaring av blindvei', () => {
+  const none = { wild: 0, remove: 0 };
+  it.each([
+    ['tomt budsjett', 'ABAB', 0, 'Tom for trekk'],
+    ['brikker som ikke går opp', 'ABCB', 2, 'Brikkene går ikke opp i par'],
+    ['ett trekk igjen', 'AABB', 1, 'Ett trekk er ikke nok'],
+    ['flere trekk igjen', 'AABBCC', 2, '2 trekk er ikke nok'],
+  ])('%s', (_name, tiles, budgetLeft, title) => {
+    expect(deadEndTitle({ tiles: tilesFromString(tiles), hand: none, budgetLeft })).toBe(title);
   });
 });
 
