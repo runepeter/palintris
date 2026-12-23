@@ -279,7 +279,7 @@ const start = async (): Promise<void> => {
   const supported = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false) ?? false;
   enter.hidden = !supported;
   status.textContent = supported ? 'Sett deg godt til rette før du starter.' : 'VR er ikke tilgjengelig her. Prøv med mus, eller åpne siden i nettleseren på brillene.';
-  enter.addEventListener('click', () => {
+  const enterVr = (): void => {
     enter.disabled = true;
     const request = navigator.xr?.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
     void (async (): Promise<void> => {
@@ -301,7 +301,10 @@ const start = async (): Promise<void> => {
         status.textContent = 'Fikk ikke startet VR. Prøv igjen.';
       }
     })();
-  });
+  };
+  enter.addEventListener('click', enterVr);
+  // Finnes bare i den installerte appen. Der teller trykket på ikonet som brukerens ja til VR.
+  if (supported && 'getDigitalGoodsService' in window) enterVr();
 
   if (import.meta.env.DEV) {
     const toScreen = (v: Vector3): { x: number; y: number } => {

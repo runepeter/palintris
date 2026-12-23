@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /** VR-klienten får eget domene, så siden må ligge på roten av bygget. */
@@ -10,11 +11,23 @@ const serveAtRoot: Plugin = {
   },
 };
 
+/** Filene appen på brillene trenger. De ligger utenfor `public`, så webspillet ikke får dem. */
+const questApp: Plugin = {
+  name: 'quest-app',
+  transformIndexHtml: () => [{ tag: 'link', attrs: { rel: 'manifest', href: './manifest.webmanifest' }, injectTo: 'head' }],
+  generateBundle() {
+    for (const file of readdirSync('quest-app/site', { recursive: true, encoding: 'utf8' })) {
+      const path = `quest-app/site/${file}`;
+      if (statSync(path).isFile()) this.emitFile({ type: 'asset', fileName: file, source: readFileSync(path) });
+    }
+  },
+};
+
 /** Eget bygg, slik at merge til main ikke publiserer VR-klienten sammen med webspillet. */
 export default defineConfig({
   base: './',
   worker: { format: 'es' },
-  plugins: [serveAtRoot],
+  plugins: [serveAtRoot, questApp],
   build: {
     outDir: 'dist-quest',
     target: 'ES2020',
