@@ -79,3 +79,28 @@ test('brett med lås viser ikke «Hele brettet»', async ({ page }) => {
     return (scene.children.getByName('rotation-controls') as Phaser.GameObjects.Container).visible;
   })).toBe(false);
 });
+
+test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) => {
+  await enter(page, 'w2-07');
+  const h = hook(page);
+  const press = async (which: 0 | 1): Promise<void> => {
+    const at = await page.evaluate((i) => {
+      const controls = (window as unknown as BoardWindow).rejectScene.children.getByName('rotation-controls') as Phaser.GameObjects.Container;
+      const button = controls.list[i] as Phaser.GameObjects.Container;
+      return { x: button.x, y: button.y };
+    }, which);
+    await page.mouse.click(at.x, at.y);
+    await h.waitIdle();
+  };
+  const title = (): Promise<string | undefined> => page.evaluate(() => {
+    const texts = (window as unknown as BoardWindow).rejectScene.children.list
+      .flatMap((o) => o.type === 'Container' ? (o as Phaser.GameObjects.Container).list : [])
+      .filter((o) => o.type === 'Text').map((o) => (o as Phaser.GameObjects.Text).text);
+    return texts.find((text) => text === 'Tom for trekk' || text.endsWith('ikke nok'));
+  });
+  // Fram og tilbake gir samme brett med færre trekk igjen.
+  while ((await h.view()).budgetLeft > 1) await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  await expect.poll(title).toBe('Ett trekk er ikke nok');
+  await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  await expect.poll(title).toBe('Tom for trekk');
+});

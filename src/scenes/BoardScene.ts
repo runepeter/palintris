@@ -1051,7 +1051,8 @@ export class BoardScene extends Phaser.Scene {
       this.tweens.killTweensOf(feedback);
       feedback.destroy();
     }
-    if (this.banner !== null) return;
+    // Årsaken kan endre seg mens banneret står, for eksempel når siste trekk brukes.
+    this.hideBanner();
     const w = Math.min(contentWidth(this) - SPACE.xl, BANNER_W);
     const g = this.add.graphics();
     g.fillStyle(COLORS.panel, 1);
