@@ -115,6 +115,7 @@ const HINT_TEXT: Readonly<Record<HintReason | SessionReject, string>> = {
   maxLength: 'Rekka kan ikke bli lengre',
   nothingToUndo: 'Ingenting å angre',
   outOfRange: 'Ugyldig',
+  noEffect: 'Ingen endring · trekket er gratis',
   disposed: 'Ugyldig',
 };
 
@@ -432,6 +433,7 @@ export class BoardScene extends Phaser.Scene {
         budget: level.budget,
         solver: s.solver,
         includeFirstMove: this.speilglimtEligible(),
+        ...(level.bonusGoal === undefined ? {} : { markedTileId: level.bonusGoal.tileId }),
         onChange: (v) => this.onViewChange(v),
       });
     this.session = newSession();
@@ -617,7 +619,7 @@ export class BoardScene extends Phaser.Scene {
   private dispatch(cmd: Command): Result<BoardState, SessionReject> {
     if (this.modeKind === 'expedition' && (cmd.type === 'undo' || cmd.type === 'reset' || this.view.budgetLeft <= 0 || this.sacrificePrompt !== null)) return reject('notAllowed');
     this.pendingCommand = cmd;
-    const r = this.session.dispatch(cmd);
+    const r = this.session.play(cmd);
     this.pendingCommand = null;
     if (r.ok) {
       this.recordDaily(cmd);
