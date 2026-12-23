@@ -839,7 +839,8 @@ export class BoardScene extends Phaser.Scene {
           ? `Ikke på dette brettet · ${operationSummary(this.level.rules.allowedOps, false)}`
           : undefined;
         this.showHint(r.reason, at ?? undefined, message);
-        audio.playError();
+        if (r.reason === 'noEffect') audio.playSelect();
+        else audio.playError();
         continue;
       }
       if (intent.type === 'swap') audio.playSwap();
@@ -1033,11 +1034,13 @@ export class BoardScene extends Phaser.Scene {
   /** Med kjent posisjon vises årsaken like over brikka; ellers faller den tilbake til under HUD. */
   private showHint(reason: HintReason | SessionReject, at?: { x: number; y: number }, message?: string): void {
     this.hint?.destroy();
+    // Et gratis trekk er en opplysning, ikke en feil: rolig farge, ingen risting og tid til å lese.
+    const free = reason === 'noEffect';
     const x = at?.x ?? contentLeft(this) + contentWidth(this) / 2;
     const y = at === undefined ? HUD_HEIGHT + SPACE.lg : at.y - this.layout.tile * this.layout.scale * 0.9;
     const text = makeLabel(this, x, y, message ?? HINT_TEXT[reason], {
       size: 16,
-      color: COLORS.danger,
+      color: free ? COLORS.success : COLORS.danger,
       font: 'body',
       bold: true,
     });
@@ -1050,7 +1053,7 @@ export class BoardScene extends Phaser.Scene {
       targets: text,
       alpha: 0,
       // Full opasitet en stund først; en tekst som fader fra første frame rekker ikke å bli lest.
-      delay: this.d.normal,
+      delay: free ? 900 : this.d.normal,
       duration: this.d.calm,
       ease: EASING.fade,
       onComplete: () => {
@@ -1058,7 +1061,7 @@ export class BoardScene extends Phaser.Scene {
         text.destroy();
       },
     });
-    this.effects.nudge();
+    if (!free) this.effects.nudge();
   }
 
   private showDeadEnd(): void {
