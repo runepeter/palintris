@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hook, tap } from './helpers';
+import { waitForSceneFrame } from './menu-navigation';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 
 test('Blitz trekker tid ved skip og laster spillbart neste brett', async ({ page }) => {
@@ -26,27 +27,33 @@ const start = async (page: Page, mode: 'blitz' | 'daily'): Promise<void> => {
   await hook(page).waitIdle();
 };
 
-test('nye verktøy i Blitz forklares én gang, og klokken venter så lenge', async ({ page }) => {
+test('Blitz forklarer mål og verktøy én gang hver, og klokken venter så lenge', async ({ page }) => {
   await start(page, 'blitz');
   const h = hook(page);
-  // Køen starter lett; utsnitt kommer først etter noen brett.
-  for (let i = 0; i < 12 && !(await h.introVisible()); i++) {
+  const seen = (): Promise<string[]> => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as { introsSeen?: string[] }).introsSeen ?? [], SAVE_KEY);
+  let count = 0;
+  for (let i = 0; i < 5; i++) {
     const id = await page.evaluate(() => window.__palintris?.levelId);
+    const shown = await h.introVisible();
+    // Første brett forklares alltid, uansett hvilke verktøy køen starter med.
+    if (i === 0) expect(shown).toBe(true);
+    if (shown) {
+      count++;
+      const paused = await h.clockMs();
+      await page.waitForTimeout(400);
+      expect(await h.clockMs()).toBe(paused);
+    }
+    // Å hoppe over brettet er også å ha sett forklaringen. Knappen må være tegnet før den kan treffes.
+    await waitForSceneFrame(page);
     await tap(page, (await h.zones()).reset);
     await page.waitForFunction((old) => window.__palintris?.levelId !== old, id);
     await h.waitIdle();
+    expect(await seen()).toHaveLength(count);
   }
-  expect(await h.introVisible()).toBe(true);
-  const paused = await h.clockMs();
-  await page.waitForTimeout(700);
-  expect(await h.clockMs()).toBe(paused);
-  // Å hoppe over brettet er også å ha sett forklaringen; klokken går på neste.
-  const id = await page.evaluate(() => window.__palintris?.levelId);
-  await tap(page, (await h.zones()).reset);
-  await page.waitForFunction((old) => window.__palintris?.levelId !== old, id);
-  await h.waitIdle();
-  expect(await h.introVisible()).toBe(false);
-  await expect.poll(() => h.clockMs()).toBeLessThan(paused - 5_000);
+  expect(count).toBeLessThanOrEqual(2);
+  if (await h.introVisible()) await h.dismissIntro();
+  const free = await h.clockMs();
+  await expect.poll(() => h.clockMs()).toBeLessThan(free);
   // Hjelpen man selv åpner, er ingen gratis pause.
   await page.keyboard.press('KeyH');
   await expect.poll(() => h.introVisible()).toBe(true);

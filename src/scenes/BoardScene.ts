@@ -17,7 +17,7 @@ import type { GestureState, HintReason, Intent, Target } from '../game/gestures'
 import { GestureMachine } from '../game/gestures';
 import { intentToCommand } from '../game/intents';
 import type { IntroSpec } from '../game/intro';
-import { FIRST_TOOLS_ID, HELP_ID, helpSpec } from '../game/help';
+import { FIRST_SWAP_ID, FIRST_TOOLS_ID, HELP_ID, helpSpec, isFirstHelp } from '../game/help';
 import { introFor, introSatisfiedBy } from '../game/intro';
 import { operationSummary, segmentOptions } from '../game/operations';
 import type { KeyCode } from '../game/keyboard';
@@ -606,7 +606,7 @@ export class BoardScene extends Phaser.Scene {
       return;
     }
     // Bare førstegangsforklaringen stopper klokken; «?» ville ellers blitt en gratis tenkepause.
-    if (this.introSpec?.id === FIRST_TOOLS_ID) return;
+    if (isFirstHelp(this.introSpec?.id)) return;
     this.clock.tick(delta);
     this.refreshChrome(false);
     if (this.clock.over) this.finishBlitz();
@@ -1186,7 +1186,8 @@ export class BoardScene extends Phaser.Scene {
       return;
     }
     // Hoppet spilleren over brettet, er forklaringen også sett; ellers sto klokken stille på neste.
-    if (this.introSpec?.id === FIRST_TOOLS_ID) services(this).store.update((d) => markIntroSeen(d, FIRST_TOOLS_ID));
+    const shown = this.introSpec?.id;
+    if (shown !== undefined && isFirstHelp(shown)) services(this).store.update((d) => markIntroSeen(d, shown));
     this.loadBoard(services(this).modes.blitz.load(BLITZ_NEXT));
   }
 
@@ -1219,8 +1220,10 @@ export class BoardScene extends Phaser.Scene {
     if (this.modeKind !== 'daily' && this.modeKind !== 'blitz') return null;
     // På et påbegynt dagsbrett går klokken alt.
     if (this.commands.length > 0) return null;
-    if ((!ops.has('rotate') && !ops.has('mirror')) || this.hasLearnedSegments()) return null;
-    return { ...helpSpec(ops), id: FIRST_TOOLS_ID };
+    if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(ops), id: FIRST_TOOLS_ID };
+    const { introsSeen, stars } = services(this).store.data;
+    const knowsGoal = ['w1-01', FIRST_TOOLS_ID].some((id) => introsSeen.includes(id)) || (stars['w1-01']?.stars ?? 0) > 0;
+    return knowsGoal ? null : { ...helpSpec(ops), id: FIRST_SWAP_ID };
   }
 
   private hasLearnedSegments(): boolean {
