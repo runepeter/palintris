@@ -195,3 +195,33 @@ test('avbryt livsoffer slipper ikke dra-bevegelser gjennom til brettet', async (
   expect((await h.view()).movesUsed).toBe(0);
   expect((await h.state()).name).toBe('idle');
 });
+
+test('et rom som gjenopptas uten trekk igjen, viser blindveien', async ({ page }) => {
+  const { ExpeditionMode } = await import('../src/game/modes/expedition');
+  const { isPalindrome } = await import('../src/core/palindrome');
+  const save = (commands: readonly unknown[]): string => JSON.stringify({
+    version: 1, records: { bestScore: 0, wins: 0, runs: 0 },
+    state: { seed: 43, floor: 3, phase: 'board', lives: 3, score: 315, streak: 2,
+      relics: ['extraMove'], route: 'guardian', commands, lastResult: null },
+  });
+  const level = new ExpeditionMode({ getItem: (): string => save([]), setItem: (): void => undefined }).load('current');
+  if (level === null) throw new Error('Mangler rom');
+  const { tiles, budget } = level;
+  // Ulike naboer fram og tilbake bruker opp trekkene uten å løse rommet.
+  const a = tiles.findIndex((tile, n) => {
+    const next = tiles[n + 1];
+    return next !== undefined && tile.symbol !== next.symbol && !tile.locked && !next.locked
+      && !isPalindrome([...tiles.slice(0, n), next, tile, ...tiles.slice(n + 2)]);
+  });
+  expect(a).toBeGreaterThanOrEqual(0);
+  const value = save(Array.from({ length: budget }, () => ({ type: 'swap', a, b: a + 1 })));
+  await page.addInitScript((v) => localStorage.setItem('palintris.expedition.v1', v), value);
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'resume');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  const h = hook(page);
+  expect((await h.view()).budgetLeft).toBe(0);
+  await expect.poll(() => h.bannerVisible()).toBe(true);
+});

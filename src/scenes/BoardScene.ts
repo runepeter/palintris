@@ -458,6 +458,8 @@ export class BoardScene extends Phaser.Scene {
     }
     this.maybeShowIntro();
     this.render(false);
+    // Et gjenopptatt rom uten trekk igjen får ikke noe svar fra løseren som kunne vist banneret.
+    if (this.view.solveStatus.kind === 'deadEnd') this.showDeadEnd();
     installHook(this.makeHook());
     this.startModeMusic();
   }
