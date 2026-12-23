@@ -25,7 +25,7 @@
   "isMetaQuest": true,
   "horizonOSAppMode": "immersive",
   "minSdkVersion": 32,
-  "appVersionCode": 1,
-  "appVersion": "1",
+  "appVersionCode": 2,
+  "appVersion": "2",
   "signingKey": { "path": "./finnes-utenfor-repoet", "alias": "android" }
 }
