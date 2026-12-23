@@ -6,7 +6,7 @@ import { COLORS, RADIUS } from '../theme/theme';
 import { makeLabel } from './ui';
 
 const BUTTON_W = 78;
-const BUTTON_H = 50;
+export const BUTTON_H = 50;
 const PITCH = 84;
 const EDGE = 8;
 const DIMMED = 0.65;
