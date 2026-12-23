@@ -30,7 +30,7 @@ test('ekspedisjonen starter fra menyen og bevarer bindende trekk ved omlasting',
     const tiles = [...initial.tiles];
     const a = tiles[i];
     const b = tiles[i + 1];
-    if (a === undefined || b === undefined) return false;
+    if (a === undefined || b === undefined || a.symbol === b.symbol) return false;
     [tiles[i], tiles[i + 1]] = [b, a];
     return !isPalindrome(tiles);
   });

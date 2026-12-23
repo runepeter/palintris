@@ -32,7 +32,7 @@ const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 // Nok hånd til at 'ABCD' fortsatt kan bli palindrom; ellers gir pariteten blindvei før løseren spørres.
 const OPEN_HAND = { wild: 2, remove: 1 };
 
-const session = (s: string, opts: Partial<{ target: number; budget: number; hand: { wild: number; remove: number } }> = {}) => {
+const session = (s: string, opts: Partial<{ target: number; budget: number; hand: { wild: number; remove: number }; markedTileId: number }> = {}) => {
   const solver = fakeSolver();
   const views: SessionView[] = [];
   const sess = new BoardSession({
@@ -42,6 +42,7 @@ const session = (s: string, opts: Partial<{ target: number; budget: number; hand
     target: opts.target ?? 1,
     budget: opts.budget ?? 5,
     solver,
+    ...(opts.markedTileId === undefined ? {} : { markedTileId: opts.markedTileId }),
     onChange: (v) => views.push(v),
   });
   return { sess, solver, views };
@@ -188,5 +189,38 @@ describe('BoardSession', () => {
     solver.answer(0, { status: 'solved', moves: 1 });
     await flush();
     expect(views).toHaveLength(n);
+  });
+
+  describe('trekk uten synlig virkning', () => {
+    it.each([
+      ['bytte av like naboer', 'AABC', { type: 'swap', a: 0, b: 1 }],
+      ['rotasjon av like brikker', 'AAABC', { type: 'rotate', from: 0, to: 2, dir: 'left' }],
+      ['speiling av et symmetrisk utsnitt', 'ABACD', { type: 'mirror', from: 0, to: 2 }],
+    ] as const)('%s avvises uten å koste trekk', (_name, tiles, cmd) => {
+      const { sess, solver, views } = session(tiles);
+      expect(sess.play(cmd)).toEqual({ ok: false, reason: 'noEffect' });
+      expect(sess.view()).toMatchObject({ movesUsed: 0, canUndo: false });
+      expect(views).toHaveLength(0);
+      expect(solver.requests).toHaveLength(1);
+    });
+
+    it('en låst nabo og et vanlig trekk behandles som før', () => {
+      const { sess } = session('AaBC');
+      expect(sess.play({ type: 'swap', a: 0, b: 1 })).toEqual({ ok: false, reason: 'locked' });
+      expect(sess.play({ type: 'swap', a: 2, b: 3 }).ok).toBe(true);
+      expect(sess.view().movesUsed).toBe(1);
+    });
+
+    it('den merkede midtbrikken kan byttes med en lik nabo', () => {
+      const { sess } = session('AABAB', { markedTileId: 0 });
+      expect(sess.play({ type: 'swap', a: 0, b: 1 }).ok).toBe(true);
+      expect(sess.view().movesUsed).toBe(1);
+    });
+
+    it('avspilling av eldre lagringer godtar fortsatt slike trekk', () => {
+      const { sess } = session('AABC');
+      expect(sess.dispatch({ type: 'swap', a: 0, b: 1 }).ok).toBe(true);
+      expect(sess.view().movesUsed).toBe(1);
+    });
   });
 });

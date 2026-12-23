@@ -56,6 +56,22 @@ test('drag til en brikke som ikke er nabo, forklares uten å koste trekk', async
   expect((await h.view()).movesUsed).toBe(0);
 });
 
+test('bytte av like brikker er gratis og blir forklart', async ({ page }) => {
+  await enter(page, 'w1-04');
+  const h = hook(page);
+  const before = await h.view();
+  expect(before.tiles[1]?.symbol).toBe(before.tiles[2]?.symbol);
+  const from = await h.slot(1);
+  const to = await h.slot(2);
+  await pauseAnimationClock(page);
+  await page.mouse.click(from.x, from.y);
+  await page.clock.runFor(16);
+  await page.mouse.click(to.x, to.y);
+  await page.clock.runFor(32);
+  expect(await hint(page, 'Ingen endring · trekket er gratis')).not.toBeNull();
+  expect(await h.view()).toMatchObject({ movesUsed: 0, canUndo: false });
+});
+
 test('lang feiltekst ved kanten holder seg på skjermen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await enter(page, 'w1-04');
