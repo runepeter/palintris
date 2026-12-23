@@ -195,3 +195,32 @@ test('avbryt livsoffer slipper ikke dra-bevegelser gjennom til brettet', async (
   expect((await h.view()).movesUsed).toBe(0);
   expect((await h.state()).name).toBe('idle');
 });
+
+test('raskt dobbelttrykk etter et løst rom velger ikke noe på neste skjerm', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'start');
+  const route = (await ui(page))?.buttons.find((b) => b.id === 'safe');
+  if (route === undefined) throw new Error('Mangler vei');
+  await clickAction(page, 'safe');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  // Trykker der veivalget ligger, med 100 ms mellom, til rommet er forlatt og litt til.
+  const mash = page.evaluate((at) => {
+    const canvas = document.querySelector('canvas');
+    if (canvas === null) throw new Error('Mangler lerret');
+    const press = (type: string): boolean => canvas.dispatchEvent(new MouseEvent(type, { clientX: at.x, clientY: at.y, button: 0, buttons: type === 'mousedown' ? 1 : 0, bubbles: true }));
+    let after = 0;
+    return new Promise<void>((done) => {
+      const timer = setInterval(() => {
+        if (window.__palintris === undefined && ++after > 3) { clearInterval(timer); done(); return; }
+        if (window.__palintris?.view().solved === true || window.__palintris === undefined) { press('mousedown'); press('mouseup'); }
+      }, 100);
+    });
+  }, route);
+  await solveCurrent(page);
+  await mash;
+  expect((await ui(page))?.phase).toBe('route');
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+});

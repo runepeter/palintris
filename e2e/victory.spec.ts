@@ -120,3 +120,18 @@ for (const [name, skip] of [
     expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
   });
 }
+
+test('raskt dobbelttrykk stopper på resultatet; et senere trykk går videre', async ({ page }) => {
+  await solveFirstBoard(page);
+  await page.clock.runFor(700);
+  // Her ligger «Neste speil» på resultatskjermen.
+  await page.mouse.click(195, 557);
+  await page.clock.runFor(150);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  await page.mouse.click(195, 557);
+  await page.clock.runFor(600);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+  await page.mouse.click(195, 557);
+  await page.clock.runFor(200);
+  expect(await page.evaluate(() => window.__palintris !== undefined)).toBe(true);
+});

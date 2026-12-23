@@ -16,7 +16,7 @@ import { COLORS, cssColor, durations, EASING, RADIUS, SPACE, worldAccent } from 
 import type { ModeKind } from './BoardScene';
 import { Effects } from './effects';
 import { services } from './services';
-import { contentWidth, copyText, makeButton, makeLabel, SCENE } from './ui';
+import { contentWidth, copyText, guardAfterSkip, makeButton, makeLabel, SCENE } from './ui';
 
 interface ResultData {
   readonly mode: ModeKind;
@@ -26,6 +26,8 @@ interface ResultData {
   readonly target: number;
   /** Bare daglig måler tid; ellers 0. */
   readonly timeMs: number;
+  /** Sann når spilleren trykket seg forbi seierssekvensen. */
+  readonly skipped?: boolean;
 }
 
 const EMPTY_OUTCOME: SolvedOutcome = { stars: 0, previousStars: 0, nextLevelId: null, nextUnlocked: false, worldJustUnlocked: null };
@@ -37,6 +39,7 @@ export class ResultScene extends Phaser.Scene {
   private movesUsed = 0;
   private target = 0;
   private timeMs = 0;
+  private skipped = false;
   private copied: 'idle' | 'ok' | 'fail' = 'idle';
   /** Sann etter første build; en resize skal tegne stjernene statisk uten å gjenta tweens/effekter. */
   private celebrated = false;
@@ -56,6 +59,7 @@ export class ResultScene extends Phaser.Scene {
     this.movesUsed = data.movesUsed ?? 0;
     this.target = data.target ?? 0;
     this.timeMs = data.timeMs ?? 0;
+    this.skipped = data.skipped ?? false;
     this.copied = 'idle';
     this.celebrated = false;
   }
@@ -67,6 +71,7 @@ export class ResultScene extends Phaser.Scene {
 
   create(): void {
     this.build();
+    guardAfterSkip(this, this.skipped);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
   }
