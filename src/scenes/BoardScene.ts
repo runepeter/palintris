@@ -17,7 +17,7 @@ import type { GestureState, HintReason, Intent, Target } from '../game/gestures'
 import { GestureMachine } from '../game/gestures';
 import { intentToCommand } from '../game/intents';
 import type { IntroSpec } from '../game/intro';
-import { helpSpec, HELP_ID } from '../game/help';
+import { FIRST_TOOLS_ID, HELP_ID, helpSpec } from '../game/help';
 import { introFor, introSatisfiedBy } from '../game/intro';
 import { operationSummary, segmentOptions } from '../game/operations';
 import type { KeyCode } from '../game/keyboard';
@@ -605,6 +605,8 @@ export class BoardScene extends Phaser.Scene {
       this.finishBlitz();
       return;
     }
+    // Bare førstegangsforklaringen stopper klokken; «?» ville ellers blitt en gratis tenkepause.
+    if (this.introSpec?.id === FIRST_TOOLS_ID) return;
     this.clock.tick(delta);
     this.refreshChrome(false);
     if (this.clock.over) this.finishBlitz();
@@ -1193,7 +1195,7 @@ export class BoardScene extends Phaser.Scene {
     this.scene.start(SCENE.blitzResult, services(this).modes.blitz.finish());
   }
 
-  /** Kun kampanjen underviser, og hver intro vises én gang per spiller. */
+  /** Hver intro vises én gang per spiller. */
   private maybeShowIntro(): void {
     if (this.modeKind === 'sticky') {
       const level = STICKY_LEVELS.find((item) => item.id === this.levelId);
@@ -1202,13 +1204,24 @@ export class BoardScene extends Phaser.Scene {
       this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
       return;
     }
-    if (this.modeKind !== 'campaign') return;
-    const spec = introFor(this.levelId);
-    if (spec === null) return;
     const s = services(this);
+    const spec = this.modeKind === 'campaign' ? introFor(this.levelId) : this.firstToolsSpec();
+    if (spec === null) return;
     if (s.store.data.introsSeen.includes(spec.id)) return;
     this.introSpec = spec;
     this.intro = new IntroOverlay(this, spec, s.settings().reducedMotion, () => this.dismissIntro());
+  }
+
+  private firstToolsSpec(): IntroSpec | null {
+    const ops = this.level.rules.allowedOps;
+    if (this.modeKind !== 'daily' && this.modeKind !== 'blitz') return null;
+    if ((!ops.has('rotate') && !ops.has('mirror')) || this.hasLearnedSegments()) return null;
+    return { ...helpSpec(ops), id: FIRST_TOOLS_ID };
+  }
+
+  private hasLearnedSegments(): boolean {
+    const save = services(this).store.data;
+    return save.introsSeen.includes('w2-01') || (save.stars['w2-01']?.stars ?? 0) > 0;
   }
 
   /**
@@ -1258,10 +1271,9 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private rotationAvailable(): boolean {
-    const save = services(this).store.data;
     // Et utsnitt over hele brettet kan aldri roteres med en låst brikke i seg.
     return this.level.rules.allowedOps.has('rotate') && !this.view.tiles.some((t) => t.locked) && this.intro === null &&
-      (save.introsSeen.includes('w2-01') || (save.stars['w2-01']?.stars ?? 0) > 0);
+      this.hasLearnedSegments();
   }
 
   private createRotationControls(): void {

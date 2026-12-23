@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { hook, tap } from './helpers';
+import { defaultSave, SAVE_KEY } from '../src/core/storage';
 
 test('Blitz trekker tid ved skip og laster spillbart neste brett', async ({ page }) => {
   await page.goto('/?mode=blitz');
@@ -18,3 +19,53 @@ test('Blitz trekker tid ved skip og laster spillbart neste brett', async ({ page
   expect((await h.view()).solved).toBe(false);
   expect((await h.view()).movesUsed).toBe(0);
 });
+
+const start = async (page: Page, mode: 'blitz' | 'daily'): Promise<void> => {
+  await page.goto(`/?mode=${mode}`);
+  await page.waitForFunction((m) => window.__palintris?.mode === m, mode);
+  await hook(page).waitIdle();
+};
+
+test('nye verktøy i Blitz forklares én gang, og klokken venter så lenge', async ({ page }) => {
+  await start(page, 'blitz');
+  const h = hook(page);
+  // Køen starter lett; utsnitt kommer først etter noen brett.
+  for (let i = 0; i < 12 && !(await h.introVisible()); i++) {
+    const id = await page.evaluate(() => window.__palintris?.levelId);
+    await tap(page, (await h.zones()).reset);
+    await page.waitForFunction((old) => window.__palintris?.levelId !== old, id);
+    await h.waitIdle();
+  }
+  expect(await h.introVisible()).toBe(true);
+  const paused = await h.clockMs();
+  await page.waitForTimeout(700);
+  expect(await h.clockMs()).toBe(paused);
+  await h.dismissIntro();
+  await expect.poll(() => h.clockMs()).toBeLessThan(paused);
+  // Hjelpen man selv åpner, er ingen gratis pause.
+  await page.keyboard.press('KeyH');
+  await expect.poll(() => h.introVisible()).toBe(true);
+  const running = await h.clockMs();
+  await expect.poll(() => h.clockMs()).toBeLessThan(running);
+});
+
+test('Daglig forklarer utsnitt første gang, men ikke igjen', async ({ page }) => {
+  // En dato der dagens brett tillater utsnitt, uansett når testen kjøres.
+  await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+  await start(page, 'daily');
+  const h = hook(page);
+  expect(await h.introVisible()).toBe(true);
+  await h.dismissIntro();
+  await start(page, 'daily');
+  expect(await h.introVisible()).toBe(false);
+});
+
+for (const mode of ['blitz', 'daily'] as const) {
+  test(`den som har lært Roter i kampanjen, får ingen forklaring i ${mode}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, value),
+      { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), introsSeen: ['w1-01', 'w2-01'] }) });
+    await start(page, mode);
+    expect(await hook(page).introVisible()).toBe(false);
+  });
+}
