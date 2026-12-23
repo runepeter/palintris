@@ -1090,9 +1090,13 @@ export class BoardScene extends Phaser.Scene {
     g.strokeRoundedRect(-w / 2, -BANNER_H / 2, w, BANNER_H, RADIUS.panel);
     const title = makeLabel(this, 0, -SPACE.md, deadEndTitle(this.view), { size: 20, color: COLORS.danger, bold: true });
     title.setScale(Math.min(1, (w - SPACE.xl) / title.width));
-    const sub = makeLabel(this, 0, SPACE.lg, this.modeKind === 'expedition' ? 'Ofre ett liv for å prøve rommet igjen' : 'Angre eller start på nytt', { size: 15, color: COLORS.inkMuted, font: 'body' });
+    const sub = makeLabel(this, 0, SPACE.lg, this.modeKind !== 'expedition' ? 'Angre eller start på nytt' : this.lastLife() ? 'Dette var siste liv' : 'Ofre ett liv for å prøve rommet igjen', { size: 15, color: COLORS.inkMuted, font: 'body' });
     const x = contentLeft(this) + contentWidth(this) / 2;
     this.banner = this.add.container(x, HUD_HEIGHT + SPACE.xl + BANNER_H / 2, [g, title, sub]).setDepth(25);
+  }
+
+  private lastLife(): boolean {
+    return services(this).modes.expedition.state?.lives === 1;
   }
 
   private hideBanner(): void {
@@ -1212,7 +1216,7 @@ export class BoardScene extends Phaser.Scene {
 
   private firstToolsSpec(): IntroSpec | null {
     const ops = this.level.rules.allowedOps;
-    if (this.modeKind !== 'daily' && this.modeKind !== 'blitz') return null;
+    if (this.modeKind !== 'daily' && this.modeKind !== 'blitz' && this.modeKind !== 'expedition') return null;
     // På et påbegynt dagsbrett går klokken alt.
     if (this.commands.length > 0) return null;
     if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(ops), id: FIRST_TOOLS_ID };
@@ -1697,13 +1701,14 @@ export class BoardScene extends Phaser.Scene {
       const label = makeLabel(this, left + w / 2, cy - 31, text, { size: 12, color: COLORS.glow, font: 'body' });
       label.setScale(Math.min(1, (w - 32) / label.width));
       this.hand.add(label);
-      const tools = [this.level.rules.allowedOps.has('rotate') ? 'Q/E roterer' : '', this.level.rules.allowedOps.has('mirror') ? 'W speiler' : ''].filter(Boolean);
-      const description = tools.length > 0 ? `Hold og dra for utsnitt · ${tools.join(' · ')}` : 'Bytt naboer · Ingen angre eller reset';
+      const ops = this.level.rules.allowedOps;
+      const tools = ops.has('rotate') ? (ops.has('mirror') ? 'Venstre, Høyre eller Speil' : 'Venstre eller Høyre') : ops.has('mirror') ? 'Speil' : null;
+      const description = tools === null ? 'Bytt naboer · Ingen angre eller reset' : `Hold og dra over brikker · velg ${tools}`;
       const help = makeLabel(this, left + w / 2, cy - 10, description, { size: 11, color: COLORS.inkMuted, font: 'body' });
       help.setScale(Math.min(1, (w - 24) / help.width));
       this.hand.add(help);
       this.hand.add(makeButton(this, { x: left + w / 2, y: cy + 29, width: Math.min(250, w - 40), height: 44,
-        label: 'Ofre ett liv · prøv rommet igjen', labelSize: 13, accent: COLORS.danger,
+        label: this.lastLife() ? 'Ofre siste liv · avslutt reisen' : 'Ofre ett liv · prøv rommet igjen', labelSize: 13, accent: COLORS.danger,
         onClick: () => this.confirmSacrifice() }));
       this.zoneCache = { wild: { x: -100, y: -100 }, remove: { x: -100, y: -100 }, undo: { x: -100, y: -100 }, reset: { x: left + w / 2, y: cy + 29 } };
       return;
@@ -1931,8 +1936,7 @@ export class BoardScene extends Phaser.Scene {
     panel.fillStyle(COLORS.panel, 1).fillRoundedRect(cx - width / 2, cy - 100, width, 200, 16);
     panel.lineStyle(1, COLORS.danger, 0.8).strokeRoundedRect(cx - width / 2, cy - 100, width, 200, 16);
     const title = makeLabel(this, cx, cy - 65, 'Ofre ett liv?', { size: 23, color: COLORS.danger, bold: true });
-    const lives = services(this).modes.expedition.state?.lives ?? 0;
-    const text = makeLabel(this, cx, cy - 18, lives === 1 ? 'Dette er siste liv. Reisen avsluttes.' : 'Rommet starter på nytt. Poengene beholdes.', { size: 13, font: 'body', color: COLORS.inkMuted });
+    const text = makeLabel(this, cx, cy - 18, this.lastLife() ? 'Dette er siste liv. Reisen avsluttes.' : 'Rommet starter på nytt. Poengene beholdes, Flyt nullstilles.', { size: 13, font: 'body', color: COLORS.inkMuted });
     text.setScale(Math.min(1, (width - 24) / text.width));
     const cancel = makeButton(this, { x: cx - width / 4, y: cy + 53, width: width / 2 - 18, height: 46, label: 'Fortsett', accent: COLORS.glow,
       onClick: () => { this.sacrificePrompt?.destroy(); this.sacrificePrompt = null; } });
