@@ -2,6 +2,8 @@ import type { OpName } from '../core/rules';
 import type { IntroSpec } from './intro';
 
 export const HELP_ID = 'help';
+/** Samme panel, vist av seg selv én gang i Daglig og Blitz for den som ikke har lært utsnitt i kampanjen. */
+export const FIRST_TOOLS_ID = 'first-tools';
 
 /**
  * Hjelpepanelet for brettets tillatte verktøy, vist i introoverlayet. «locked» som mekanikk
