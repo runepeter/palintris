@@ -180,7 +180,11 @@ test('resultatet sier hvilket nivå som er åpnet', async ({ page }) => {
 for (const [solved, title] of [[0, 'Tiden løp fra deg'], [3, 'Godt spilt']] as const) {
   test(`Blitz med ${solved} løste sier «${title}»`, async ({ page }) => {
     await enter(page, [], ['w1-01'], 'w1-01');
+    await page.setViewportSize({ width: 360, height: 640 });
     expect(await showResult(page, 'BlitzResult', { solved, best: 5, isNewBest: false })).toContain(title);
+    const width = await page.evaluate((text) => (window as unknown as SceneWindow).progressScene.children.list
+      .filter((o): o is Phaser.GameObjects.Text => o.type === 'Text').find((o) => o.text === text)?.displayWidth, title);
+    expect(width).toBeLessThanOrEqual(320);
   });
 }
 
