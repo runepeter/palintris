@@ -1272,7 +1272,7 @@ export class BoardScene extends Phaser.Scene {
         if (!allowedPress || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null || !this.rotationAvailable()) return;
         this.applyIntents([{ type: 'segment', from: 0, to: this.view.tiles.length - 1, action }]);
       },
-    }).on('pointerdown', () => { allowedPress = !this.menu.visible; }));
+    }).on('pointerdown', (p: Phaser.Input.Pointer) => { allowedPress = !this.menu.covers(p.x / PIXEL_RATIO, p.y / PIXEL_RATIO); }));
     this.rotationControls = this.add.container(0, 0, buttons).setDepth(15).setName('rotation-controls');
   }
 
