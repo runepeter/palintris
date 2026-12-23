@@ -45,6 +45,18 @@ const capture = async (page: Page, name: string): Promise<void> => {
   await page.screenshot({ path: `${directory}/${name}.png`, scale: 'css' });
 };
 
+const solveWithSwaps = async (page: Page, level: Level): Promise<void> => {
+  const board = hook(page);
+  for (let n = 0; n < level.budget; n++) {
+    await board.waitIdle();
+    const view = await board.view();
+    const result = solve({ rules: rulesFor(level), tiles: view.tiles, hand: view.hand, maxMoves: view.budgetLeft, limits: { states: 50000 }, includeFirstMove: true });
+    if (result.status !== 'solved' || result.firstMove?.type !== 'swap') throw new Error('Mangler bytte');
+    await drag(page, await board.slot(result.firstMove.a), await board.slot(result.firstMove.b));
+    if (result.moves === 1) return;
+  }
+};
+
 for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }]) {
   test(`w5-01-introen forklarer både joker og Fjern ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -64,15 +76,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
     await enter(page, levelIds(1, 3), ['w1-01'], 'w1-04');
     const level = campaign.levels.find(l => l.id === 'w1-04');
     if (level === undefined) throw new Error('w1-04');
-    const board = hook(page);
-    for (let n = 0; n < level.budget; n++) {
-      await board.waitIdle();
-      const view = await board.view();
-      const result = solve({ rules: rulesFor(level), tiles: view.tiles, hand: view.hand, maxMoves: view.budgetLeft, limits: { states: 50000 }, includeFirstMove: true });
-      if (result.status !== 'solved' || result.firstMove?.type !== 'swap') throw new Error('Mangler bytte');
-      await drag(page, await board.slot(result.firstMove.a), await board.slot(result.firstMove.b));
-      if (result.moves === 1) break;
-    }
+    await solveWithSwaps(page, level);
     await expect.poll(() => texts(page)).toContain('Spill igjen');
     await page.clock.runFor(600);
     await waitForSceneFrame(page);
@@ -134,3 +138,26 @@ test('standardhånden viser bare verktøy brettet tillater', async ({ page }) =>
   expect(zones.wild).toEqual({ x: -100, y: -100 });
   expect(zones.undo.x).toBeGreaterThan(0);
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 844, height: 390 }]) {
+  test(`siste speil avslutter reisen og viser vei videre ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.install();
+    const allButLast = [...levelIds(1, 14), ...[2, 3, 4, 5, 6].flatMap(world => levelIds(world, 15)), 'journey-quota-01', 'journey-center-01'];
+    await enter(page, allButLast, ['w1-01', 'w2-01', 'w3-01', 'w4-01', 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'], 'w1-15');
+    const level = campaign.levels.find(l => l.id === 'w1-15');
+    if (level === undefined) throw new Error('w1-15');
+    await solveWithSwaps(page, level);
+    await expect.poll(() => texts(page)).toContain('REISEN ER FULLFØRT');
+    await page.clock.runFor(600);
+    await waitForSceneFrame(page);
+    await capture(page, `reisens-slutt-${viewport.width}x${viewport.height}`);
+    const shown = await texts(page);
+    expect(shown).toContain('Speilverdenen er åpen');
+    expect(shown).toContain('★ 270 av 270 stjerner i alle 6 verdener');
+    expect(shown).not.toContain('Verdenskart');
+    expect(shown).not.toContain('FØRSTE SEIER');
+    await clickText(page, 'Utfordringer');
+    await expect.poll(() => texts(page)).toContain('UTFORDRINGER');
+  });
+}

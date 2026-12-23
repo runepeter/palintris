@@ -5,9 +5,9 @@ import Phaser from 'phaser';
 import { campaignProgress } from '../core/storage';
 import { speilglimtBalance } from '../game/tools';
 import { resultInfoRows, speilglimtResultLines } from './speilglimtPresentation';
-import { journeyNextLevel } from '../game/journey';
+import { completesJourney, journeyNextLevel } from '../game/journey';
 import { masteryProgressCount, masteryOffer, practiceDestination } from '../game/mastery';
-import { isWorldUnlocked, parseLevelId, WORLD_COUNT } from '../core/progression';
+import { isWorldUnlocked, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT } from '../core/progression';
 import { dailyShareText, mmss, sharedAttempt } from '../game/daily';
 import { attemptFeedbackText, resultPresentation } from '../game/feedback';
 import { parseFreeLevelId } from '../game/modes/free';
@@ -94,11 +94,15 @@ export class ResultScene extends Phaser.Scene {
     const buttonsTop = landscape ? h * 0.39 : h * 0.66;
     const presentation = resultPresentation(this.outcome.stars, this.outcome.previousStars);
 
+    const stars = s.store.stars();
+    const access = campaignProgress(s.store.data).access;
+    const finale = this.mode === 'campaign' && this.outcome.stars > 0 && completesJourney(this.levelId, this.outcome.previousStars, stars, access);
     const animate = !this.celebrated;
-    makeLabel(this, summaryX, titleY - 36, this.resultEyebrow(world), {
+    if (animate && finale) effects.starFall(28);
+    makeLabel(this, summaryX, titleY - 36, finale ? 'REISEN ER FULLFØRT' : this.resultEyebrow(world), {
       size: 10, color: COLORS.star, font: 'body', bold: true,
     }).setLetterSpacing(2.2);
-    const title = makeLabel(this, summaryX, titleY, presentation.title, {
+    const title = makeLabel(this, summaryX, titleY, finale ? 'Speilverdenen er åpen' : presentation.title, {
       size: landscape ? 30 : Math.min(38, w * 0.095), color: COLORS.ink, bold: true,
     }).setShadow(0, 3, cssColor(COLORS.shadow), 8, true, true);
     const titleWidth = landscape ? Math.min(320, w / 2 - 36) : w - 40;
@@ -110,13 +114,14 @@ export class ResultScene extends Phaser.Scene {
     makeLabel(this, summaryX, summaryY + 83, `${this.movesUsed} trekk  ·  ${goal}`, {
       size: 15, color: COLORS.inkMuted, font: 'body',
     }).setStroke(cssColor(COLORS.shadow), 4);
-    if (presentation.isPersonalBest && !showSpeilglimt) {
+    const showBest = presentation.isPersonalBest && !finale;
+    if (showBest && !showSpeilglimt) {
       makeLabel(this, summaryX, summaryY + 110, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'FØRSTE SEIER', {
         size: 11, color: COLORS.success, font: 'body', bold: true,
       }).setLetterSpacing(1.5).setStroke(cssColor(COLORS.shadow), 4);
     }
     if (showSpeilglimt) {
-      const rows = resultInfoRows(landscape ? h - 16 - summaryY : buttonsTop - 29 - 4 - summaryY, presentation.isPersonalBest, this.outcome.worldJustUnlocked !== null);
+      const rows = resultInfoRows(landscape ? h - 16 - summaryY : buttonsTop - 29 - 4 - summaryY, showBest, this.outcome.worldJustUnlocked !== null);
       if (rows.best !== null) {
         makeLabel(this, summaryX, summaryY + rows.best, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'FØRSTE SEIER', {
           size: 11, color: COLORS.success, font: 'body', bold: true,
@@ -125,7 +130,7 @@ export class ResultScene extends Phaser.Scene {
       if (rows.unlock !== null && this.outcome.worldJustUnlocked !== null) this.buildUnlockBanner(summaryX, summaryY + rows.unlock, this.outcome.worldJustUnlocked);
       const solved = Object.entries(s.store.data.stars).filter(([id, record]) => parseLevelId(id) !== null && record.stars > 0).length;
       const lines = speilglimtResultLines(solved, speilglimtBalance(s.store.data), this.outcome.assisted === true);
-      const texts = rows.glimt.length === 2 ? [lines.balance, lines.progress] : [lines.compact];
+      const texts = finale ? [this.finaleSummary(stars)] : rows.glimt.length === 2 ? [lines.balance, lines.progress] : [lines.compact];
       const maxWidth = landscape ? w / 2 - 40 : w - 40;
       rows.glimt.forEach((y, i) => {
         const label = makeLabel(this, summaryX, summaryY + y, texts[i] ?? '', i === 0
@@ -149,7 +154,7 @@ export class ResultScene extends Phaser.Scene {
       this.buildDailyButtons(buttonsX, buttonsTop, accent, landscape);
       return;
     }
-    const nextLevel = this.mode === 'campaign' ? journeyNextLevel(s.store.stars(), campaignProgress(s.store.data).access) : this.outcome.nextLevelId;
+    const nextLevel = this.mode === 'campaign' ? journeyNextLevel(stars, access) : this.outcome.nextLevelId;
     const isFree = this.mode === 'free';
     const canContinue = nextLevel !== null && (isFree || (this.mode === 'campaign' ? s.modes.campaign.isUnlocked(nextLevel) : this.outcome.nextUnlocked));
     const toWorldMap = this.mode === 'campaign' || isFree;
@@ -202,14 +207,22 @@ export class ResultScene extends Phaser.Scene {
         onClick: () => this.scene.start(SCENE.board, { mode: this.mode, levelId: this.levelId }),
       });
     }
+    // Uten et neste brett går hovedknappen alt til kartet; da åpner denne utfordringene i stedet.
+    const toChallenges = this.mode === 'campaign' && !canContinue;
     makeButton(this, {
-      x: isFree ? buttonsX : buttonsX + 70, y: secondaryY, width: 132, height: 44, label: toWorldMap ? 'Verdenskart' : 'Meny',
+      x: isFree ? buttonsX : buttonsX + 70, y: secondaryY, width: 132, height: 44, label: toChallenges ? 'Utfordringer' : toWorldMap ? 'Verdenskart' : 'Meny',
       labelSize: 13, accent: COLORS.line,
       onClick: () => {
-        if (toWorldMap) this.scene.start(SCENE.worldMap, { world });
+        if (toChallenges) this.scene.start(SCENE.challenges);
+        else if (toWorldMap) this.scene.start(SCENE.worldMap, { world });
         else this.scene.start(SCENE.menu);
       },
     });
+  }
+
+  private finaleSummary(stars: Readonly<Record<string, number>>): string {
+    const earned = Object.entries(stars).reduce((sum, [id, n]) => parseLevelId(id) === null ? sum : sum + n, 0);
+    return `★ ${earned} av ${WORLD_COUNT * LEVELS_PER_WORLD * 3} stjerner i alle ${WORLD_COUNT} verdener`;
   }
 
   /** Streaken leses som lagret: modusen har alt oppdatert den for dagens første løsning. */
