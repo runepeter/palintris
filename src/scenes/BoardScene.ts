@@ -186,6 +186,8 @@ export class BoardScene extends Phaser.Scene {
   private d = durations(false);
   private pendingVictory: (() => void) | null = null;
   private clearingVictory = false;
+  /** Går til neste skjerm. Satt mens seierssekvensen vises, så et trykk kan hoppe over resten. */
+  private finishVictory: (() => void) | null = null;
   private stickyLinks: StickyLinks | null = null;
   /** Sann mens fanen er skjult: begge klokkene står stille. */
   private paused = false;
@@ -301,6 +303,7 @@ export class BoardScene extends Phaser.Scene {
     this.pendingCommand = null;
     this.pendingVictory = null;
     this.clearingVictory = false;
+    this.finishVictory = null;
     this.stickyLinks = null;
     this.handCache = null;
     this.banner = null;
@@ -677,6 +680,7 @@ export class BoardScene extends Phaser.Scene {
     this.timerRunning = false;
     this.clock.pause();
     this.inputLocked = true;
+    this.finishVictory = null;
     this.scene.start(SCENE.menu);
   }
 
@@ -713,6 +717,11 @@ export class BoardScene extends Phaser.Scene {
     if (this.sacrificePrompt !== null) return;
     const x = p.x / PIXEL_RATIO;
     const y = p.y / PIXEL_RATIO;
+    // HUD-en holdes utenfor, ellers ville trykket på «Meny» gått til resultatet.
+    if (type === 'down' && y > HUD_HEIGHT && this.finishVictory !== null) {
+      this.finishVictory();
+      return;
+    }
     // Panelet spiser bare sitt eget trykk; et drag som alt er i gang må kunne slippes over det.
     if (type === 'down' && this.intro?.hitPanel(x, y) === true) return;
     const handOff = this.keyboardActive;
@@ -990,6 +999,10 @@ export class BoardScene extends Phaser.Scene {
     this.lastKeyEvent = e;
     // Nettleserens snarveier (Cmd+R, Ctrl+G …) skal ikke også gjøre trekk eller bruke glimt.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.finishVictory !== null && (e.code === 'Space' || e.code === 'Enter')) {
+      this.finishVictory();
+      return;
+    }
     if (this.inputLocked || this.view.solved || this.sacrificePrompt !== null) return;
     // Snarveier utenfor markørstyringen; begge har egne vakter for når de er tillatt.
     if (e.code === 'KeyH') { this.showHelp(); return; }
@@ -1096,10 +1109,14 @@ export class BoardScene extends Phaser.Scene {
         const rendered = this.tiles.get(tile.id);
         return rendered === undefined ? [] : [rendered];
       });
-      this.effects.clearBoard(tiles, services(this).settings().clearAnimations, () => {
+      const finish = (): void => {
+        if (this.finishVictory === null) return;
+        this.finishVictory = null;
         const next = this.modeKind === 'expedition' ? SCENE.expedition : this.scene.get(SCENE.result) !== null ? SCENE.result : SCENE.menu;
         this.scene.start(next, { mode: this.modeKind, levelId: this.levelId, outcome, movesUsed, target: this.level.target, timeMs });
-      }, (i) => {
+      };
+      this.finishVictory = finish;
+      this.effects.clearBoard(tiles, services(this).settings().clearAnimations, finish, (i) => {
         const slot = this.layout.slots[i];
         return slot === undefined ? undefined : this.screenPoint(slot.x, slot.y);
       });
