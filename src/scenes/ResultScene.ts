@@ -271,8 +271,8 @@ export class ResultScene extends Phaser.Scene {
       makeLabel(this, cx, top + (landscape ? 105 : 126), 'Kunne ikke kopiere', { size: 12, color: COLORS.danger, font: 'body' });
     }
     makeButton(this, {
-      x: cx + 70, y: top + 70, width: 132, height: 44, label: onward ? 'Nytt forsøk' : 'Daglig', labelSize: 13, accent: COLORS.line,
-      onClick: onward ? retry : (): void => void this.scene.start(SCENE.daily),
+      x: cx + 70, y: top + 70, width: 132, height: 44, label: 'Daglig', labelSize: 13, accent: COLORS.line,
+      onClick: () => this.scene.start(SCENE.daily),
     });
   }
 
