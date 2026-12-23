@@ -89,20 +89,18 @@ npx vercel deploy dist-quest --prod --project palintris-vr --scope cyclaw
 - Merge til `main` publiserer ikke VR-klienten. Den er bare med i `dist-quest`.
 
 ### Steg 4: app
-Koden mangler disse tre før pakking:
-1. Webmanifest med ikoner.
-2. Start rett i VR når siden åpnes som app. Meta tillater `requestSession` ved oppstart der ([22.07.2026](https://developers.meta.com/vr/documentation/web/pwa-webxr/)).
-3. `/.well-known/assetlinks.json` på domenet. En immersive PWA starter ikke uten ([14.12.2026](https://developers.meta.com/vr/documentation/web/pwa-packaging/)).
+Appen er et skall som åpner [palintris-vr.vercel.app](https://palintris-vr.vercel.app) rett i VR. Ny versjon av spillet krever derfor bare steg 2. Appen bygges på nytt når noe i `quest-app/twa-manifest.json` endres; øk da `appVersionCode`.
 
 ```bash
-npm install --global @meta-quest/bubblewrap-cli     # 1.24.1, kjører på JDK 17
-bubblewrap init --manifest=https://<domene>/manifest.webmanifest --metaquest   # velg «immersive»
-bubblewrap build
-adb install app-release-signed.apk                  # ligger under «Unknown Sources»
+node quest-app/build.mjs     # usignert app
+quest-app/signer.sh          # Sir, i egen terminal: spør om passordet
+adb install -r quest-app/build/palintris.apk     # ligger under «Unknown Sources»
 ```
-- Maskinen har Java 25. Bubblewrap kan laste ned egen JDK 17.
-- Nye immersive apper: `targetSdkVersion` 34, `minSdkVersion` 29–34, anbefalt 32. `com.oculus.supportedDevices` skal ha `quest2|quest3|quest3s` ([30.11.2026](https://developers.meta.com/vr/resources/publish-mobile-manifest/)).
-- **Signeringsnøkkelen:** lag den utenfor repoet og ta sikkerhetskopi. Aldri i git.
+- Krever JDK 17 i `~/.bubblewrap/jdk` (eller `JAVA17_HOME`) og Android SDK med `build-tools` 35.0.0 og `platforms` 34.
+- `quest-app/site` publiseres sammen med VR-klienten: manifest, ikoner og `/.well-known/assetlinks.json`. Fingeravtrykket der må stemme med nøkkelen, ellers starter ikke appen ([14.12.2026](https://developers.meta.com/vr/documentation/web/pwa-packaging/)).
+- **Signeringsnøkkelen** ligger hos Sir i `~/palintris-nokkel`, utenfor repoet. Ta sikkerhetskopi. Uten den må appen avinstalleres før en ny kan legges inn.
+- Metas veiledning ber om å opprette appen i dashbordet først. Installasjon over USB gikk uten.
+- Installert på Quest 2 23.12.2026. Start fra ikonet er ikke bekreftet ennå.
 
 ### Steg 5: testkanal
 - ALPHA, BETA og RC er lukkede kanaler, normalt inntil 200 testere. Inviterte må være minst 18 år ([kanaler, 01.12.2026](https://developers.meta.com/vr/resources/publish-release-channels/)).
