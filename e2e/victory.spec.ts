@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { dismissIntroIfVisible, hook, pauseClock, tap } from './helpers';
-import { startJourney } from './menu-navigation';
+import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 // Phaser må få rendere mellom målepunktene; veggklokken avhenger av CI-maskinens GPU.
 const advanceUntil = async (page: Page, condition: () => boolean): Promise<void> => {
@@ -170,6 +170,10 @@ test('spillet kan startes, spilles og føres videre med bare tastatur', async ({
   await page.goto('/');
   await expect(page.getByRole('status')).toBeHidden();
   const h = hook(page);
+  // Nettleserens egne snarveier er ikke for spillet.
+  await page.keyboard.press('Control+Enter');
+  await waitForSceneFrame(page);
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-01');
   await h.waitIdle();
