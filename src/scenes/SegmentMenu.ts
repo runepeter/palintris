@@ -38,6 +38,7 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
   private readonly buttons: readonly MenuButton[];
   private readonly empty: Phaser.GameObjects.Container;
   private enabled = new Set<SegmentAction>();
+  private half = { w: 0, h: 0 };
 
   /** topEdge er nederste kant av HUD-en: menyen skal aldri legge seg oppå den. */
   constructor(
@@ -91,6 +92,7 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
     this.empty.setVisible(visible.length === 0);
     const halfW = visible.length === 0 ? EMPTY_W / 2 : stacked ? BUTTON_W / 2 : ((visible.length - 1) * PITCH + BUTTON_W) / 2;
     const halfH = stacked && visible.length > 0 ? ((visible.length - 1) * STACK_PITCH + BUTTON_H) / 2 : BUTTON_H / 2;
+    this.half = { w: halfW, h: halfH };
     const minY = this.topEdge + halfH;
     const maxX = Math.max(halfW + EDGE, screenWidth(this.scene) - halfW - EDGE);
     const maxY = Math.max(minY, screenHeight(this.scene) - halfH - EDGE);
@@ -100,6 +102,11 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
 
   hide(): void {
     this.setVisible(false);
+  }
+
+  /** Hele flaten, også nedtonede valg og mellomrommene mellom knappene. */
+  covers(x: number, y: number): boolean {
+    return this.visible && Math.abs(x - this.x) <= this.half.w && Math.abs(y - this.y) <= this.half.h;
   }
 
   hitAction(x: number, y: number): SegmentAction | null {
