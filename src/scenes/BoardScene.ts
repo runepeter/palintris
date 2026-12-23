@@ -35,7 +35,7 @@ import { speilglimtHandLayout, speilglimtInstruction, type HandBox, type Speilgl
 import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
 import { Effects } from './effects';
 import { introHeight, IntroOverlay } from './IntroOverlay';
-import { BUTTON_H, SegmentMenu } from './SegmentMenu';
+import { BUTTON_H, SegmentMenu, STACK_SIZE } from './SegmentMenu';
 import { services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
 import { TileView } from './TileView';
@@ -897,7 +897,9 @@ export class BoardScene extends Phaser.Scene {
     this.armedRing?.setVisible(s.name === 'wildArmed');
     if (s.name === 'menu') {
       const p = this.segmentAnchor(s.from, s.to);
-      this.menu.show(p.x, p.y, segmentOptions(this.level.rules.allowedOps, s.to - s.from + 1));
+      const options = segmentOptions(this.level.rules.allowedOps, s.to - s.from + 1);
+      const beside = p.y - BUTTON_H / 2 < HUD_HEIGHT && options.length > 0 ? this.besideBoard() : null;
+      this.menu.show(beside?.x ?? p.x, beside?.y ?? p.y, options, beside !== null);
     } else {
       this.menu.hide();
     }
@@ -971,6 +973,16 @@ export class BoardScene extends Phaser.Scene {
     }
     this.wildGhost.setTile(GHOST_TILE, this.layout.tile * this.layout.scale, services(this).settings().colorBlind);
     this.wildGhost.setPosition(s.x, s.y);
+  }
+
+  /** I lavt landskap er det ikke plass over brettet; da brukes høyre side, under «Hele brettet» når den vises. */
+  private besideBoard(): { x: number; y: number } | null {
+    const side = contentLeft(this);
+    const controls = rotationControlsLayout(screenWidth(this), screenHeight(this));
+    const top = this.rotationAvailable() && controls.mode === 'sides' ? controls.right.y + controls.height / 2 + SPACE.sm : HUD_HEIGHT;
+    const bottom = screenHeight(this) - SPACE.sm;
+    if (side < STACK_SIZE.width || bottom - top < STACK_SIZE.height) return null;
+    return { x: screenWidth(this) - side / 2, y: (top + bottom) / 2 };
   }
 
   /** Menyen legges over den øverste brikka i segmentet, klar av rammen rundt den. */
@@ -1228,13 +1240,15 @@ export class BoardScene extends Phaser.Scene {
 
   private createRotationControls(): void {
     this.rotationTrail = this.add.graphics().setDepth(8).setName('rotation-trail');
+    // Verktøymenyen kan ligge over knappene. Den handler på trykk ned, så her avgjøres det da, ikke ved slipp.
+    let allowedPress = false;
     const buttons = (['rotateLeft', 'rotateRight'] as const).map((action, i) => makeButton(this, {
       x: 0, y: 0, width: 152, height: 44, label: `Hele brettet ${i === 0 ? '←' : '→'}`, labelSize: 14, accent: this.accent(),
       onClick: () => {
-        if (this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null || !this.rotationAvailable()) return;
+        if (!allowedPress || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null || !this.rotationAvailable()) return;
         this.applyIntents([{ type: 'segment', from: 0, to: this.view.tiles.length - 1, action }]);
       },
-    }));
+    }).on('pointerdown', () => { allowedPress = !this.menu.visible; }));
     this.rotationControls = this.add.container(0, 0, buttons).setDepth(15).setName('rotation-controls');
   }
 

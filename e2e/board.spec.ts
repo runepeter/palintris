@@ -148,18 +148,56 @@ test('angre og reset avbryter ikke en tydelig trekkanimasjon', async ({ page }) 
   expect((await h.view()).movesUsed).toBe(2);
 });
 
-test('verktøymenyen dekker ikke brikkene som er valgt', async ({ page }) => {
-  await page.goto('/?level=w4-05');
+for (const [id, viewport] of [
+  ['w4-05', { width: 390, height: 844 }], ['w4-05', { width: 844, height: 390 }],
+  ['w6-01', { width: 844, height: 390 }], ['w6-01', { width: 740, height: 360 }],
+] as const) {
+  test(`verktøymenyen på ${id} dekker ingen valgte brikker ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto(`/?level=${id}`);
+    const h = hook(page);
+    await page.waitForFunction((level) => window.__palintris?.levelId === level, id);
+    await dismissIntroIfVisible(page);
+    await h.waitIdle();
+    const { slots, tile } = await h.screenLayout();
+    const { tiles } = await h.view();
+    const from = tiles.findIndex((_, i) => tiles.slice(i, i + 3).length === 3 && tiles.slice(i, i + 3).every((t) => !t.locked));
+    await tap(page, await h.slot(from));
+    await tap(page, await h.slot(from + 2));
+    const menu = await h.menu();
+    expect(menu).toHaveLength(3);
+    // Knappene er 78 × 50 px.
+    for (const item of menu ?? []) {
+      expect(item.x + 39).toBeLessThanOrEqual(viewport.width);
+      expect(item.y + 25).toBeLessThanOrEqual(viewport.height);
+      for (const slot of slots.slice(from, from + 3)) {
+        expect(Math.abs(item.x - slot.x) >= 39 + tile / 2 || Math.abs(item.y - slot.y) >= 25 + tile / 2).toBe(true);
+      }
+    }
+    const mirror = menu?.find((item) => item.action === 'mirror');
+    if (mirror === undefined) throw new Error('Mangler Speil');
+    await tap(page, mirror);
+    await h.waitIdle();
+    expect(await h.menu()).toBeNull();
+  });
+}
+
+test('trykk i menyen treffer ikke «Hele brettet» under den på lave skjermer', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/?level=w3-02');
   const h = hook(page);
-  await page.waitForFunction(() => window.__palintris?.levelId === 'w4-05');
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w3-02');
   await dismissIntroIfVisible(page);
   await h.waitIdle();
-  const { slots, tile } = await h.screenLayout();
+  const symbols = async (): Promise<string> => (await h.view()).tiles.map((tile) => tile.symbol).join('');
+  const before = await symbols();
+  // AAA ser likt ut etter speiling, så bare et gjennomslag til «Hele brettet» kan endre rekken.
+  expect(before.slice(0, 3)).toBe('AAA');
   await tap(page, await h.slot(0));
   await tap(page, await h.slot(2));
-  const menu = await h.menu();
-  expect(menu).not.toBeNull();
-  const top = Math.min(...slots.slice(0, 3).map((slot) => slot.y)) - tile / 2;
-  // Knappene er 50 px høye.
-  for (const item of menu ?? []) expect(item.y + 25).toBeLessThan(top);
+  const mirror = (await h.menu())?.find((item) => item.action === 'mirror');
+  if (mirror === undefined) throw new Error('Mangler Speil');
+  await page.mouse.click(mirror.x, mirror.y, { delay: 80 });
+  await h.waitIdle();
+  expect(await symbols()).toBe(before);
 });
