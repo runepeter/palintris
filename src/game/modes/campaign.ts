@@ -1,7 +1,7 @@
 import { journeyTrial, journeyTrialUnlocked, type JourneyTrial } from '../../content/journeyTrials';
 import { hasCenterBonus } from '../../core/goals';
 import { isPalindrome } from '../../core/palindrome';
-import { journeyNextLevel } from '../journey';
+import { journeyComplete, journeyNextLevel } from '../journey';
 import { CAMPAIGN, getCampaignLevel } from '../../content/campaign';
 import type { Command } from '../../core/commands';
 import { rulesFor } from '../../core/level';
@@ -136,6 +136,16 @@ export class CampaignMode implements BoardMode {
   }
 
   onSolved(levelId: string, movesUsed: number, info?: SolvedInfo): SolvedOutcome {
+    const before = this.isJourneyComplete();
+    const outcome = this.recordSolved(levelId, movesUsed, info);
+    return !before && this.isJourneyComplete() ? { ...outcome, journeyCompleted: true } : outcome;
+  }
+
+  private isJourneyComplete(): boolean {
+    return journeyComplete(this.store.stars(), campaignProgress(this.store.data).access);
+  }
+
+  private recordSolved(levelId: string, movesUsed: number, info?: SolvedInfo): SolvedOutcome {
     const trial = journeyTrial(levelId);
     if (trial !== undefined) return this.onTrialSolved(trial, movesUsed, info);
     const level = getCampaignLevel(levelId);

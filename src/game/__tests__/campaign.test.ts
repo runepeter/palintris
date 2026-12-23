@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN } from '../../content/campaign';
 import { levelId, LEVELS_PER_WORLD, WORLD_GATE } from '../../core/progression';
-import type { StorageLike } from '../../core/storage';
+import { campaignProgress, type StorageLike } from '../../core/storage';
 import { CampaignMode } from '../modes/campaign';
 import { SaveStore } from '../saveStore';
 import { BoardSession } from '../session';
@@ -227,4 +227,42 @@ it('endrer ikke tilbud under tenketid eller et pågående forsøk', () => {
   expect(store.data.campaign?.access.offeredCheckpoints).toEqual([]);
   mode.onSolved('w1-04', 1);
   expect(store.data.campaign?.access.offeredCheckpoints).toEqual(['w1-15']);
+});
+
+describe('fullført reise', () => {
+  const star = { stars: 3 as const, contentVersion: CAMPAIGN.contentVersion };
+  const trial = { stars: 3 as const, contentVersion: 1 };
+  const modeWith = (solvedLevels: readonly string[], offered: readonly string[] = []): CampaignMode => {
+    const store = new SaveStore(mem());
+    store.update((d) => ({
+      ...d,
+      stars: { ...Object.fromEntries(solvedLevels.map((id) => [id, star])), 'journey-quota-01': trial, 'journey-center-01': trial },
+      campaign: { ...campaignProgress(d), access: { offeredCheckpoints: offered, masteredWorlds: [] } },
+    }));
+    return new CampaignMode(store);
+  };
+  const world = (w: number, count: number): string[] => Array.from({ length: count }, (_, i) => levelId(w, i + 1));
+  const first = [1, 2, 3, 4, 5].flatMap((w) => world(w, 15));
+
+  it('meldes av siste speil, uansett hvilket det er, men ikke av omspill', () => {
+    const mode = modeWith([...first, ...world(6, 15)].filter((id) => id !== 'w2-07'));
+    expect(mode.onSolved('w2-07', mode.load('w2-07')!.target).journeyCompleted).toBe(true);
+    expect(mode.onSolved('w2-07', mode.load('w2-07')!.target).journeyCompleted).toBeUndefined();
+  });
+
+  it('meldes ikke mens noe gjenstår', () => {
+    const mode = modeWith([...first, ...world(6, 13)]);
+    expect(mode.onSolved('w6-14', mode.load('w6-14')!.target).journeyCompleted).toBeUndefined();
+  });
+
+  it('meldes når et omspill av siste mestringsprøve gir mestring', () => {
+    const mode = modeWith([...first, ...world(6, 6)], ['w6-15']);
+    const { target } = mode.load('w6-15')!;
+    expect(mode.onSolved('w6-15', target + 2).journeyCompleted).toBeUndefined();
+    const replay = mode.onSolved('w6-15', target);
+    expect(replay.previousStars).toBeGreaterThan(0);
+    expect(replay.journeyCompleted).toBe(true);
+    // Resten av verden 6 er da bonusbrett.
+    expect(mode.onSolved('w6-07', mode.load('w6-07')!.target).journeyCompleted).toBeUndefined();
+  });
 });
