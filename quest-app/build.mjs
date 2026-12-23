@@ -28,6 +28,11 @@ execFileSync('npx', ['--yes', '--ignore-scripts', '@meta-quest/bubblewrap-cli@1.
 // Meta krever nivå 34, og jcenter er lagt ned.
 edit('build.gradle', [['jcenter()', 'mavenCentral()']]);
 edit('app/build.gradle', [['compileSdkVersion 32', 'compileSdkVersion 34'], ['targetSdkVersion 32', '//noinspection ExpiredTargetSdkVersion\n            targetSdkVersion 34']]);
+// Metas pakkekrav for immersive apper, også i testkanalene.
+edit('app/src/main/AndroidManifest.xml', [
+  ['package="no.runepeter.palintris">', 'package="no.runepeter.palintris"\n    android:installLocation="auto">'],
+  ['android:name="android.hardware.vr.headtracking"\n        android:required="false"', 'android:name="android.hardware.vr.headtracking"\n        android:required="true"'],
+]);
 edit('app/src/main/AndroidManifest.xml', [['android:name="twa_generator"', 'android:name="com.oculus.supportedDevices"\n            android:value="quest2|quest3|quest3s" />\n\n        <meta-data\n            android:name="twa_generator"']]);
 
 execFileSync('./gradlew', ['assembleRelease', '--console=plain', '--no-daemon'], { cwd: out, stdio: 'inherit', env: { ...process.env, JAVA_HOME: javaHome, ANDROID_HOME: sdk } });

@@ -100,13 +100,18 @@ adb install -r quest-app/build/palintris.apk     # ligger under «Unknown Source
 - `quest-app/site` publiseres sammen med VR-klienten: manifest, ikoner og `/.well-known/assetlinks.json`. Fingeravtrykket der må stemme med nøkkelen, ellers starter ikke appen ([14.12.2026](https://developers.meta.com/vr/documentation/web/pwa-packaging/)).
 - **Signeringsnøkkelen** ligger hos Sir i `~/palintris-nokkel`, utenfor repoet. Ta sikkerhetskopi. Uten den må appen avinstalleres før en ny kan legges inn.
 - Metas veiledning ber om å opprette appen i dashbordet først. Installasjon over USB gikk uten.
-- Installert på Quest 2 23.12.2026. Start fra ikonet er ikke bekreftet ennå.
+- Sir har bekreftet på Quest 2 (23.12.2026) at appen starter rett i VR.
+- Appen vises uten ikon i «Unknown Sources», selv om ikonet er med i APK-en. Loggen viser at systemet slår opp appen i Metas bibliotek og ikke finner den. Installert via testkanalen (steg 5) får den ikon og plass blant de andre appene.
 
 ### Steg 5: testkanal
 - ALPHA, BETA og RC er lukkede kanaler, normalt inntil 200 testere. Inviterte må være minst 18 år ([kanaler, 01.12.2026](https://developers.meta.com/vr/resources/publish-release-channels/)).
 - Bygget må følge pakkekravene også i ALPHA (samme side).
 - Aldersgruppe må velges også for testkanaler ([28.10.2026](https://developers.meta.com/vr/resources/age-groups/)).
-- **Uavklart:** om opplasting til testkanal krever verifisert organisasjon. Dashbordet svarer på det.
+- **Prøvd 23.12.2026:** versjon 2 ligger i ALPHA og er installert på Quest 2 derfra, med eget ikon.
+- Rekkefølge: opprett appen, last opp signert `palintris.apk` til ALPHA, og inviter deretter brukere. «Invite users» er sperret til et bygg er lastet opp. Eieren må også invitere seg selv.
+- Ikonet (`quest-app/site/icons/icon-512.png`) lastes opp under App Submissions → appnavnet → Assets. «Submit for Review» trengs ikke.
+- Avinstaller en USB-utgave før installasjon fra kanalen.
+- Hvert nytt bygg må ha høyere `appVersionCode`. Nytt spillinnhold krever bare steg 2.
 
 ### Steg 6: butikk
 - **Verifisering:** admin med offentlig ID, eller virksomhet med registreringsdokumenter. Kreves for å publisere og oppdatere ([09.12.2026](https://developers.meta.com/vr/resources/publish-organization-verification/)).
