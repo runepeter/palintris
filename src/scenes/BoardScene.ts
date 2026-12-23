@@ -40,7 +40,7 @@ import { services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
 import { TileView } from './TileView';
 import { StickyLinks } from './StickyLinks';
-import { contentLeft, contentWidth, makeButton, makeLabel, SCENE } from './ui';
+import { contentLeft, contentWidth, isFreshKey, makeButton, makeLabel, SCENE } from './ui';
 
 export type ModeKind = BoardMode['kind'];
 
@@ -164,8 +164,6 @@ export class BoardScene extends Phaser.Scene {
   /** Brikka som dras; snap-back trenger id, siden indeksene flytter seg under et trekk. */
   private dragId: number | null = null;
   private lastState: GestureState | null = null;
-  /** Siste håndterte tastehendelse, holdt på identitet. Se key(). */
-  private lastKeyEvent: KeyboardEvent | null = null;
   private keyboardActive = false;
   private solvedFired = false;
   /** Satt når create() ga opp fordi nivået ikke fantes. Da er session og machine udefinert. */
@@ -313,7 +311,6 @@ export class BoardScene extends Phaser.Scene {
     this.armedRing = null;
     this.dragId = null;
     this.lastState = null;
-    this.lastKeyEvent = null;
     this.keyboardActive = false;
     this.solvedFired = false;
     this.aborted = false;
@@ -1010,10 +1007,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private key(e: KeyboardEvent): void {
-    // Phaser tømmer ikke KeyboardManager.queue mellom passeringene, så det samme
-    // event-objektet kan leveres flere ganger. Auto-repeat skal heller ikke telle som trekk.
-    if (e.repeat || e === this.lastKeyEvent) return;
-    this.lastKeyEvent = e;
+    if (!isFreshKey(e)) return;
     // Nettleserens snarveier (Cmd+R, Ctrl+G …) skal ikke også gjøre trekk eller bruke glimt.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.finishVictory !== null && (e.code === 'Space' || e.code === 'Enter')) {
@@ -1021,6 +1015,7 @@ export class BoardScene extends Phaser.Scene {
       return;
     }
     if (this.inputLocked || this.view.solved || this.sacrificePrompt !== null) return;
+    if (this.intro !== null && (e.code === 'Enter' || e.code === 'Escape' || e.code === 'KeyH')) { this.dismissIntro(); return; }
     // Snarveier utenfor markørstyringen; begge har egne vakter for når de er tillatt.
     if (e.code === 'KeyH') { this.showHelp(); return; }
     if (e.code === 'KeyG') { this.showSpeilglimt(true); return; }

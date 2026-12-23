@@ -16,7 +16,7 @@ import { COLORS, cssColor, durations, EASING, RADIUS, SPACE, worldAccent } from 
 import type { ModeKind } from './BoardScene';
 import { Effects } from './effects';
 import { services } from './services';
-import { contentWidth, copyText, guardAfterSkip, makeButton, makeLabel, SCENE } from './ui';
+import { contentWidth, copyText, guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
 
 interface ResultData {
   readonly mode: ModeKind;
@@ -74,9 +74,7 @@ export class ResultScene extends Phaser.Scene {
   create(): void {
     this.build();
     guardAfterSkip(this, this.skipped);
-    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && this.input.enabled) this.primary();
-    });
+    onPrimaryKey(this, () => this.primary());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
   }
