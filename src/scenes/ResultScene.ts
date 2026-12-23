@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { campaignProgress } from '../core/storage';
 import { speilglimtBalance } from '../game/tools';
 import { resultInfoRows, speilglimtResultLines } from './speilglimtPresentation';
-import { journeyNextLevel } from '../game/journey';
+import { journeyComplete, journeyDestination, journeyNextLevel } from '../game/journey';
 import { masteryProgressCount, masteryOffer, practiceDestination } from '../game/mastery';
 import { isWorldUnlocked, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT } from '../core/progression';
 import { dailyShareText, mmss, sharedAttempt } from '../game/daily';
@@ -125,14 +125,14 @@ export class ResultScene extends Phaser.Scene {
     }).setStroke(cssColor(COLORS.shadow), 4);
     const showBest = presentation.isPersonalBest && !finale;
     if (showBest && !showSpeilglimt) {
-      makeLabel(this, summaryX, summaryY + 110, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'FØRSTE SEIER', {
+      makeLabel(this, summaryX, summaryY + 110, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'NYTT SPEIL ÅPNET', {
         size: 11, color: COLORS.success, font: 'body', bold: true,
       }).setLetterSpacing(1.5).setStroke(cssColor(COLORS.shadow), 4);
     }
     if (showSpeilglimt) {
       const rows = resultInfoRows(landscape ? h - 16 - summaryY : buttonsTop - 29 - 4 - summaryY, showBest, this.outcome.worldJustUnlocked !== null);
       if (rows.best !== null) {
-        makeLabel(this, summaryX, summaryY + rows.best, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'FØRSTE SEIER', {
+        makeLabel(this, summaryX, summaryY + rows.best, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'NYTT SPEIL ÅPNET', {
           size: 11, color: COLORS.success, font: 'body', bold: true,
         }).setLetterSpacing(1.5).setStroke(cssColor(COLORS.shadow), 4);
       }
@@ -242,12 +242,19 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private buildDailyButtons(cx: number, top: number, accent: number, landscape: boolean): void {
-    this.primary = (): void => void this.scene.start(SCENE.board, { mode: 'daily' });
+    const store = services(this).store;
+    const stars = store.stars();
+    const access = campaignProgress(store.data).access;
+    const retry = (): void => void this.scene.start(SCENE.board, { mode: 'daily' });
+    // Med full pott er det ingenting igjen å hente i dag, så hovedveien går til reisen.
+    const onward = this.outcome.stars === 3 && !journeyComplete(stars, access);
+    const started = Object.values(stars).some((n) => n > 0);
+    this.primary = onward ? (): void => void this.scene.start(SCENE.board, { mode: 'campaign', levelId: journeyDestination(stars, access) }) : retry;
     makeButton(this, {
-      x: cx, y: top, width: 268, height: 58, label: 'Nytt forsøk  →', accent,
+      x: cx, y: top, width: 268, height: 58, label: !onward ? 'Nytt forsøk  →' : started ? 'Fortsett reisen  →' : 'Start reisen  →', accent,
       onClick: this.primary,
     });
-    const share = sharedAttempt(services(this).store.data.daily.attempts, this.levelId);
+    const share = sharedAttempt(store.data.daily.attempts, this.levelId);
     const text = share === undefined ? null : dailyShareText(share);
     makeButton(this, {
       x: cx - 70, y: top + 70, width: 132, height: 44,
@@ -264,8 +271,8 @@ export class ResultScene extends Phaser.Scene {
       makeLabel(this, cx, top + (landscape ? 105 : 126), 'Kunne ikke kopiere', { size: 12, color: COLORS.danger, font: 'body' });
     }
     makeButton(this, {
-      x: cx + 70, y: top + 70, width: 132, height: 44, label: 'Daglig', labelSize: 13, accent: COLORS.line,
-      onClick: () => this.scene.start(SCENE.daily),
+      x: cx + 70, y: top + 70, width: 132, height: 44, label: onward ? 'Nytt forsøk' : 'Daglig', labelSize: 13, accent: COLORS.line,
+      onClick: onward ? retry : (): void => void this.scene.start(SCENE.daily),
     });
   }
 
@@ -321,7 +328,7 @@ export class ResultScene extends Phaser.Scene {
     if (this.mode === 'daily') return 'DAGENS SPEIL ER ÅPNET';
     if (this.mode === 'free') return `FRI SPILLING  ·  VERDEN ${world}`;
     const trial = journeyTrial(this.levelId);
-    return trial === undefined ? `SPEIL ${this.levelId.toUpperCase()}  ·  VERDEN ${world}` : `${trial.displayTitle.toUpperCase()}  ·  VERDEN ${world}`;
+    return trial === undefined ? `VERDEN ${world}  ·  NIVÅ ${parseLevelId(this.levelId)?.n ?? 1}` : `${trial.displayTitle.toUpperCase()}  ·  VERDEN ${world}`;
   }
 
   private buildUnlockBanner(x: number, y: number, world: number): void {
