@@ -35,3 +35,9 @@ test-results/
 
 # Local model experiments
 sidecar-runs/
+
+# App-bygget for brillene
+quest-app/build/
+*.keystore
+*.jks
+*.apk

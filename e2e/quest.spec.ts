@@ -140,6 +140,19 @@ for (const mode of ['controller', 'hand'] as const) {
   });
 }
 
+test('åpnet fra ikonet starter spillet rett i VR, og kan startes igjen etter avslutning', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 270 });
+  // Finnes bare når siden er åpnet som installert app.
+  await page.addInitScript(() => { Object.assign(window, { getDigitalGoodsService: () => Promise.reject(new Error('ingen butikk')) }); });
+  await page.goto('/quest.html?emulator');
+  const inVr = (): Promise<boolean> => page.evaluate(() => window.__palintrisVr?.device?.activeSession !== undefined);
+  await expect.poll(inVr).toBe(true);
+  await page.evaluate(() => window.__palintrisVr!.device!.activeSession!.end());
+  await expect.poll(inVr).toBe(false);
+  await page.getByRole('button', { name: 'Start i VR' }).click();
+  await expect.poll(inVr).toBe(true);
+});
+
 test('steinene står så langt unna at armene får plass', async ({ page }) => {
   await enterVr(page, 'controller');
   const head = await page.evaluate(() => {

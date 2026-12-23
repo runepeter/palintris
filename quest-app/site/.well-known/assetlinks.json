@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "no.runepeter.palintris",
+      "sha256_cert_fingerprints": ["07:43:05:E1:2F:81:D4:41:02:50:B7:90:D9:94:75:CD:31:A2:D6:8F:9A:56:34:45:92:08:37:BB:A5:E9:A9:74"]
+    }
+  }
+]
