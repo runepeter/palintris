@@ -112,11 +112,11 @@ Webspillet sammenlignes ved å bygge før og etter og sammenligne filene i `dist
 1. Er målet butikk, eller holder det med lenke og testkanal? Butikk gir personvernerklæring, ID-verifisering og nye krav.
 2. Finnes en Quest 3/3S å teste på? Butikkappen bør leve etter 2027.
 3. Buen eller folden, etter første prøve?
-4. Eget Vercel-prosjekt for VR-klienten? Anbefales, se utrullingsoppskriften.
+4. ~~Eget Vercel-prosjekt for VR-klienten?~~ Opprettet 23.12.2026: [palintris-vr.vercel.app](https://palintris-vr.vercel.app).
 5. Er organisasjonen opprettet og verifisert, og er utviklermodus på?
 
 ## Status 22.12.2026
 - Done 1–6 er oppfylt i emulatoren. Sir har spilt på en ekte Quest 2 og er fornøyd med avstand, fysikk og følelse. Bildefrekvensen der er ikke notert.
 - Målt i emulert VR på første brett med kontrollere, begge øyne til sammen: 34 → 42 tegnekall og 4 000 → 130 000 trekanter da verdenen kom. Verdenen er seks tegnekall per øye. Bildefrekvensen på Mac sier ikke noe om Quest 2.
 - Emulatoren avdekket at gripepunktet flytter seg når fingrene åpnes. Grepet fryses derfor idet knipet løsner.
-- Sir har prøvd verdenen rundt spilleren på en ekte Quest 2 og målte 90 bilder/s. Teksten flimret litt; det er rettet, men ikke bekreftet på brillene.
+- Sir har prøvd verdenen rundt spilleren på en ekte Quest 2 og målte 90 bilder/s. Teksten flimret litt; det er rettet og bekreftet på brillene.

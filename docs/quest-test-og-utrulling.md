@@ -69,7 +69,7 @@ Knip med håndflaten mot deg er [reservert for systemet](https://developers.meta
 | Steg | Hva | Hvem | Krever |
 |---|---|---|---|
 | 1 | Spill via USB, som over | Sir | utviklermodus |
-| 2 | Egen nettadresse, f.eks. eget Vercel-prosjekt | Claude klargjør, Sir godkjenner | HTTPS |
+| 2 | Ny versjon på [palintris-vr.vercel.app](https://palintris-vr.vercel.app) | Claude publiserer når Sir ber om det | innlogget Vercel-CLI |
 | 3 | Del lenken med testere | Sir | ingenting fra Meta |
 | 4 | Pakk som app og installer over USB | Claude bygger, **Sir eier nøkkelen** | JDK 17, Bubblewrap |
 | 5 | Lukket testkanal (ALPHA) | Sir laster opp og inviterer | app i dashbordet, aldersgruppe |
@@ -78,7 +78,13 @@ Knip med håndflaten mot deg er [reservert for systemet](https://developers.meta
 **Steg 1–3 holder for å avgjøre om spillet er verdt en butikkapp.**
 
 ### Steg 2: nettadresse
-- `dist-quest` er ferdige statiske filer med `index.html` på roten. Last opp mappen som eget prosjekt, for eksempel `vercel deploy dist-quest`. Ikke prøvd.
+- Vercel-prosjektet `cyclaw/palintris-vr` får det ferdige bygget lastet opp direkte. Åpent for alle med adressen.
+
+```bash
+npm run build:quest
+npx vercel deploy dist-quest --prod --project palintris-vr --scope cyclaw
+```
+
 - **Ikke** koble prosjektet til repoets rot: `vercel.json` der bygger webspillet.
 - Merge til `main` publiserer ikke VR-klienten. Den er bare med i `dist-quest`.
 
