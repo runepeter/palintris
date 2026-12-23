@@ -151,7 +151,7 @@ export class ResultScene extends Phaser.Scene {
       const earned = this.outcome.bonusEarned === true;
       const held = s.store.data.journeyBadges?.includes(trial.id) === true;
       makeLabel(this, summaryX, summaryY + 138, earned ? '◆ MIDTBONUS · riktig brikke i midten!' : held ? '◆ MIDTBONUS · merket er bevart' : 'Speilet er løst. Prøv med ◆ i midten!',
-        { size: landscape ? 11 : 12, color: earned || held ? COLORS.star : COLORS.inkMuted, font: 'body', bold: earned });
+        { size: landscape ? 11 : 12, color: earned || held ? COLORS.star : COLORS.inkMuted, font: 'body', bold: earned }).setStroke(cssColor(COLORS.shadow), 4);
     }
     if (this.mode === 'daily') this.buildDailyStats(summaryX, summaryY + (presentation.isPersonalBest ? 136 : 112));
     if (this.outcome.worldJustUnlocked !== null && !showSpeilglimt) {
