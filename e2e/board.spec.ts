@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { dismissIntroIfVisible, drag, hook, pauseAnimationClock, tap } from './helpers';
 
 type Cmd =
@@ -184,6 +185,9 @@ for (const [id, viewport] of [
 
 test('trykk i menyen treffer ikke «Hele brettet» under den på lave skjermer', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 375 });
+  // «Hele brettet» vises først når introen til Roter er sett.
+  await page.addInitScript(({ key, value }) => localStorage.setItem(key, value),
+    { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), introsSeen: ['w1-01', 'w2-01', 'w3-01'] }) });
   await page.goto('/?level=w3-02');
   const h = hook(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'w3-02');
