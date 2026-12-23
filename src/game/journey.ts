@@ -35,10 +35,6 @@ export const journeyComplete = (stars: StarMap, access: CampaignAccess = EMPTY_A
   return true;
 };
 
-/** Sann bare for seieren som gjorde reisen ferdig, ikke for bonusbrett og omspill etterpå. */
-export const completesJourney = (id: string, previousStars: number, stars: StarMap, access: CampaignAccess = EMPTY_ACCESS): boolean =>
-  previousStars <= 0 && journeyComplete(stars, access) && !journeyComplete({ ...stars, [id]: 0 }, access);
-
 export interface JourneyMilestone {
   readonly title: string;
   readonly detail: string;

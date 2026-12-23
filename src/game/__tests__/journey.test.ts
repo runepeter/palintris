@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completesJourney, journeyComplete, journeyDestination, journeyNextLevel, nextJourneyMilestone } from '../journey';
+import { journeyComplete, journeyDestination, journeyNextLevel, nextJourneyMilestone } from '../journey';
 
 const learnedTrials = { 'journey-quota-01': 1, 'journey-center-01': 1 };
 
@@ -112,23 +112,4 @@ it('tilbyr ikke et nytt nivå etter siste mestringsprøve eller alle nitti speil
 it('viser mestringsprøven som faktisk alternativ til tolv løste speil', () => {
   const next = nextJourneyMilestone({ 'w1-01': 3, 'w1-02': 3, 'w1-03': 3 }, { offeredCheckpoints: ['w1-15'], masteredWorlds: [] });
   expect(next.detail).toContain('mestringsprøven');
-});
-
-describe('completesJourney', () => {
-  const all: Record<string, number> = { ...learnedTrials };
-  for (let world = 1; world <= 6; world++) Object.assign(all, solved(world, 15));
-
-  it('gjelder brettet som gjør reisen ferdig, uansett hvilket det er', () => {
-    expect(completesJourney('w6-15', 0, all)).toBe(true);
-    expect(completesJourney('w2-07', 0, all)).toBe(true);
-  });
-
-  it('gjelder ikke omspill eller en uferdig reise', () => {
-    expect(completesJourney('w6-15', 2, all)).toBe(false);
-    expect(completesJourney('w6-15', 0, { ...all, 'w2-07': 0 })).toBe(false);
-  });
-
-  it('gjelder ikke bonusbrett i en verden som alt er mestret', () => {
-    expect(completesJourney('w6-14', 0, all, { offeredCheckpoints: [], masteredWorlds: [6] })).toBe(false);
-  });
 });

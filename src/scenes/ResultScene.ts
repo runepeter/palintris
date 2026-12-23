@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { campaignProgress } from '../core/storage';
 import { speilglimtBalance } from '../game/tools';
 import { resultInfoRows, speilglimtResultLines } from './speilglimtPresentation';
-import { completesJourney, journeyNextLevel } from '../game/journey';
+import { journeyNextLevel } from '../game/journey';
 import { masteryProgressCount, masteryOffer, practiceDestination } from '../game/mastery';
 import { isWorldUnlocked, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT } from '../core/progression';
 import { dailyShareText, mmss, sharedAttempt } from '../game/daily';
@@ -96,7 +96,7 @@ export class ResultScene extends Phaser.Scene {
 
     const stars = s.store.stars();
     const access = campaignProgress(s.store.data).access;
-    const finale = this.mode === 'campaign' && this.outcome.stars > 0 && completesJourney(this.levelId, this.outcome.previousStars, stars, access);
+    const finale = this.outcome.journeyCompleted === true;
     const animate = !this.celebrated;
     // Samme dybde som teksten under, og lagt til først: stjernene faller bak den.
     if (animate && finale) effects.starFall(28, 0);
