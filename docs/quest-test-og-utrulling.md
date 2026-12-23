@@ -100,7 +100,8 @@ adb install -r quest-app/build/palintris.apk     # ligger under «Unknown Source
 - `quest-app/site` publiseres sammen med VR-klienten: manifest, ikoner og `/.well-known/assetlinks.json`. Fingeravtrykket der må stemme med nøkkelen, ellers starter ikke appen ([14.12.2026](https://developers.meta.com/vr/documentation/web/pwa-packaging/)).
 - **Signeringsnøkkelen** ligger hos Sir i `~/palintris-nokkel`, utenfor repoet. Ta sikkerhetskopi. Uten den må appen avinstalleres før en ny kan legges inn.
 - Metas veiledning ber om å opprette appen i dashbordet først. Installasjon over USB gikk uten.
-- Installert på Quest 2 23.12.2026. Start fra ikonet er ikke bekreftet ennå.
+- Sir har bekreftet på Quest 2 (23.12.2026) at appen starter rett i VR.
+- Appen vises uten ikon i «Unknown Sources», selv om ikonet er med i APK-en. Loggen viser at systemet slår opp appen i Metas bibliotek og ikke finner den. Trolig må den via testkanal (steg 5) for å få ikon og plass blant de andre appene.
 
 ### Steg 5: testkanal
 - ALPHA, BETA og RC er lukkede kanaler, normalt inntil 200 testere. Inviterte må være minst 18 år ([kanaler, 01.12.2026](https://developers.meta.com/vr/resources/publish-release-channels/)).
