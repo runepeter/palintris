@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { rulesFor, type Level } from '../src/core/level';
 import { solve } from '../src/core/solver';
 import { defaultSave, SAVE_KEY, type SaveData } from '../src/core/storage';
-import { drag, hook } from './helpers';
+import { drag, hook, pauseClock } from './helpers';
 import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 type SceneWindow = Window & { progressScene: Phaser.Scene };
@@ -204,7 +204,7 @@ test('Enter på Blitz-resultatet starter en ny runde, men ikke med trykket som v
   await page.clock.install();
   await enter(page, [], ['w1-01'], 'w1-01');
   await showResult(page, 'BlitzResult', { solved: 1, best: 5, isNewBest: false });
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1));
+  await pauseClock(page, 1);
   await page.keyboard.press('Enter');
   await page.clock.runFor(50);
   expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
