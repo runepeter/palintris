@@ -1217,8 +1217,8 @@ export class BoardScene extends Phaser.Scene {
   private firstToolsSpec(): IntroSpec | null {
     const ops = this.level.rules.allowedOps;
     if (this.modeKind !== 'daily' && this.modeKind !== 'blitz' && this.modeKind !== 'expedition') return null;
-    // På et påbegynt dagsbrett går klokken alt, og i et tapt rom er det for sent å lære verktøyene.
-    if (this.commands.length > 0 || this.view.solveStatus.kind === 'deadEnd') return null;
+    // Påbegynte brett forklares ikke: dagsklokken går alt, og rommet kan være tapt.
+    if (this.commands.length > 0 || this.view.movesUsed > 0) return null;
     if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(ops), id: FIRST_TOOLS_ID };
     const { introsSeen, stars } = services(this).store.data;
     const knowsGoal = ['w1-01', FIRST_TOOLS_ID].some((id) => introsSeen.includes(id)) || (stars['w1-01']?.stars ?? 0) > 0;

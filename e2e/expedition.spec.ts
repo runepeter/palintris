@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hook, tap } from './helpers';
 import type Phaser from 'phaser';
+import type { Command } from '../src/core/commands';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { openExpedition, waitForSceneFrame } from './menu-navigation';
 
@@ -260,7 +261,7 @@ test('et rom som gjenopptas uten trekk igjen, viser blindveien', async ({ page }
   await expect.poll(() => h.bannerVisible()).toBe(true);
 });
 
-const openRoom = async (page: Page, lives: number, introsSeen: readonly string[] = []): Promise<void> => {
+const openRoom = async (page: Page, lives: number, introsSeen: readonly string[] = [], commands: readonly Command[] = []): Promise<void> => {
   await page.addInitScript(({ key, save, room }) => {
     if (localStorage.getItem(key) !== null) return;
     localStorage.setItem(key, save);
@@ -268,7 +269,7 @@ const openRoom = async (page: Page, lives: number, introsSeen: readonly string[]
   }, {
     key: SAVE_KEY, save: JSON.stringify({ ...defaultSave(), introsSeen }),
     room: JSON.stringify({ version: 1, records: { bestScore: 0, wins: 0, runs: 0 },
-      state: { seed: 43, floor: 3, phase: 'board', lives, score: 315, streak: 2, relics: ['mirror'], route: 'guardian', commands: [], lastResult: null } }),
+      state: { seed: 43, floor: 3, phase: 'board', lives, score: 315, streak: 2, relics: ['mirror'], route: 'guardian', commands, lastResult: null } }),
   });
   await page.route('**/src/main.ts*', async (route) => {
     const response = await route.fetch();
@@ -299,6 +300,14 @@ test('nytt verktøy i ekspedisjonen forklares én gang, uten tastatursnarveier',
   await openExpedition(page);
   await clickAction(page, 'resume');
   await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  expect(await h.introVisible()).toBe(false);
+});
+
+test('et påbegynt rom forklarer ikke verktøyene når det gjenopptas', async ({ page }) => {
+  await openRoom(page, 3, [], [{ type: 'swap', a: 0, b: 1 }]);
+  const h = hook(page);
+  expect((await h.view()).movesUsed).toBe(1);
+  expect((await h.view()).budgetLeft).toBeGreaterThan(0);
   expect(await h.introVisible()).toBe(false);
 });
 
