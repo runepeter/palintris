@@ -147,6 +147,10 @@ export class ResultScene extends Phaser.Scene {
         label.setStroke(cssColor(COLORS.shadow), 4).setScale(Math.min(1, maxWidth / label.width));
       });
     }
+    if (finale && !showSpeilglimt) {
+      const label = makeLabel(this, summaryX, summaryY + 110, this.finaleSummary(stars), { size: 12, color: COLORS.star, font: 'body', bold: true });
+      label.setStroke(cssColor(COLORS.shadow), 4).setScale(Math.min(1, (landscape ? w / 2 - 40 : w - 40) / label.width));
+    }
     if (trial?.bonusGoal !== undefined) {
       const earned = this.outcome.bonusEarned === true;
       const held = s.store.data.journeyBadges?.includes(trial.id) === true;
