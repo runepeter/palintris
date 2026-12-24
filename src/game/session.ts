@@ -17,8 +17,9 @@ export interface SolverPort {
   cancelAll(): void;
 }
 
-/** Kjernens avvisningsgrunner, pluss sesjonens egen for trekk etter dispose. */
-export type SessionReject = RejectReason | 'disposed';
+/** Kjernens avvisningsgrunner, pluss sesjonens egne: trekk uten synlig virkning, og trekk etter dispose. */
+export type SessionReject = RejectReason | 'noEffect' | 'disposed';
+
 
 export interface SessionHint {
   readonly move: MoveCommand;
@@ -51,6 +52,8 @@ export interface SessionOptions {
   readonly solver: SolverPort;
   readonly solverStates?: number;
   readonly includeFirstMove?: boolean;
+  /** Brikken med ◆. Den skiller seg synlig fra andre med samme symbol. */
+  readonly markedTileId?: number;
   readonly onChange: (view: SessionView) => void;
 }
 
@@ -83,6 +86,19 @@ export class BoardSession {
     return !this.disposed && this.hint === quote && this.solveStatus.kind === 'known' &&
       !isPalindrome(this.current.tiles) && this.current.movesUsed < this.opts.budget &&
       applyMove(this.opts.rules, this.current, quote.move).ok;
+  }
+
+  /**
+   * Spillerens egne trekk. Et trekk som bare bytter om på like brikker, avvises gratis.
+   * Avspilling av lagrede kommandoer bruker dispatch, der eldre lagringer kan ha slike trekk.
+   */
+  play(cmd: Command): Result<BoardState, SessionReject> {
+    if (!this.disposed && cmd.type !== 'undo' && cmd.type !== 'reset') {
+      const r = applyMove(this.opts.rules, this.current, cmd);
+      const { tiles } = this.current;
+      if (r.ok && r.value.tiles.length === tiles.length && tiles.every((t, i) => this.looksLike(t, r.value.tiles[i]))) return reject('noEffect');
+    }
+    return this.dispatch(cmd);
   }
 
   dispatch(cmd: Command): Result<BoardState, SessionReject> {
@@ -119,6 +135,13 @@ export class BoardSession {
     this.disposed = true;
     this.hint = null;
     this.opts.solver.cancelAll();
+  }
+
+  private looksLike(a: Tile, b: Tile | undefined): boolean {
+    const marked = this.opts.markedTileId;
+    return b !== undefined && a.symbol === b.symbol && a.wild === b.wild && a.locked === b.locked &&
+      a.sticky === b.sticky && a.bondedTo === b.bondedTo && a.movesLeft === b.movesLeft &&
+      (marked === undefined || (a.id === marked) === (b.id === marked));
   }
 
   private emit(): void {

@@ -104,6 +104,33 @@ export const makeButton = (scene: Phaser.Scene, opts: ButtonOpts): Phaser.GameOb
   return c;
 };
 
+const SKIP_GUARD_MS = 450;
+
+/** Et dobbelttrykk som hopper over seieren, skal ikke også treffe en knapp på skjermen etterpå. */
+export const guardAfterSkip = (scene: Phaser.Scene, skipped: boolean): void => {
+  scene.input.enabled = !skipped;
+  if (skipped) scene.time.delayedCall(SKIP_GUARD_MS, () => { scene.input.enabled = true; });
+};
+
+const seenKeys = new WeakSet<KeyboardEvent>();
+
+/**
+ * Phaser tømmer ikke KeyboardManager.queue mellom passeringene, så de samme hendelsene kan
+ * komme flere ganger, også i neste scene. Auto-repeat skal heller ikke telle.
+ */
+export const isFreshKey = (e: KeyboardEvent): boolean => {
+  if (e.repeat || seenKeys.has(e)) return false;
+  seenKeys.add(e);
+  return true;
+};
+
+/** Enter og mellomrom gjør det samme som skjermens hovedknapp. */
+export const onPrimaryKey = (scene: Phaser.Scene, action: () => void): void => {
+  scene.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+    if (isFreshKey(e) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'Enter' || e.code === 'Space') && scene.input.enabled) action();
+  });
+};
+
 /** Maks brettbredde i landskap; sentrert. */
 export const contentWidth = (scene: Phaser.Scene): number => Math.min(screenWidth(scene), 480);
 export const contentLeft = (scene: Phaser.Scene): number => (screenWidth(scene) - contentWidth(scene)) / 2;

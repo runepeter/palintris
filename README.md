@@ -32,6 +32,7 @@ På tastatur: piltaster flytter markøren, mellomrom velger, og neste pil bytter
 Shift + pil velger utsnitt; Q/E roterer og W speiler. Z angrer, R tilbakestiller,
 J setter inn joker og X fjerner en brikke når verktøyet er tilgjengelig.
 H viser hjelp for brettet, og G bruker Speilglimt der det finnes.
+Enter eller mellomrom trykker hovedknappen i menyen og på resultatskjermen, og Enter eller Escape lukker hjelpen.
 
 Fremgang og innstillinger lagres i denne nettleseren. Ingen konto eller synkronisering.
 Ved blokkert lagring fungerer spillet, men fremgangen forsvinner ved omlasting eller når siden lukkes.

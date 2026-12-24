@@ -163,6 +163,8 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
   await swap(page, 1, 2); await swap(page, 0, 1); await result(page);
   expect((await saved(page)).journeyBadges ?? []).not.toContain('journey-center-01');
   expect((await labels(page)).some((text) => text.includes('Prøv med ◆ i midten'))).toBe(true);
+  expect(await labels(page)).toContain('REISEN ER FULLFØRT');
+  expect(await labels(page)).toContain('★ 270 av 270 stjerner i alle 6 verdener');
   await screenshot(page, `center-normal-${viewport.width}`);
   await clickText(page, 'Spill igjen');
   await page.waitForFunction(() => window.__palintris?.levelId === 'journey-center-01');

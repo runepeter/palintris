@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hook, tap } from './helpers';
-import { openExpedition } from './menu-navigation';
+import type Phaser from 'phaser';
+import type { Command } from '../src/core/commands';
+import { defaultSave, SAVE_KEY } from '../src/core/storage';
+import { openExpedition, waitForSceneFrame } from './menu-navigation';
 
 type ExpeditionUi = { phase: string; buttons: { id: string; x: number; y: number }[] };
 const ui = (page: Page): Promise<ExpeditionUi | null> => page.evaluate(() =>
@@ -30,7 +33,7 @@ test('ekspedisjonen starter fra menyen og bevarer bindende trekk ved omlasting',
     const tiles = [...initial.tiles];
     const a = tiles[i];
     const b = tiles[i + 1];
-    if (a === undefined || b === undefined) return false;
+    if (a === undefined || b === undefined || a.symbol === b.symbol) return false;
     [tiles[i], tiles[i + 1]] = [b, a];
     return !isPalindrome(tiles);
   });
@@ -166,6 +169,8 @@ test('liv krever bekreftelse, siste liv avslutter, ny reise fungerer', async ({ 
       await tap(page, (await hook(page).zones()).reset);
       await page.screenshot({ path: testInfo.outputPath('sacrifice-confirm.png') });
     }
+    // Dialogen må være tegnet før knappen kan treffes.
+    await waitForSceneFrame(page);
     await page.mouse.click(283, 475);
     await expect.poll(async () => (await ui(page))?.phase).toBe(lives === 1 ? 'lost' : 'route');
   }
@@ -195,3 +200,125 @@ test('avbryt livsoffer slipper ikke dra-bevegelser gjennom til brettet', async (
   expect((await h.view()).movesUsed).toBe(0);
   expect((await h.state()).name).toBe('idle');
 });
+
+test('raskt dobbelttrykk etter et løst rom velger ikke noe på neste skjerm', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'start');
+  const route = (await ui(page))?.buttons.find((b) => b.id === 'safe');
+  if (route === undefined) throw new Error('Mangler vei');
+  await clickAction(page, 'safe');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  // Trykker der veivalget ligger, med 100 ms mellom, til rommet er forlatt og litt til.
+  const mash = page.evaluate((at) => {
+    const canvas = document.querySelector('canvas');
+    if (canvas === null) throw new Error('Mangler lerret');
+    const press = (type: string): boolean => canvas.dispatchEvent(new MouseEvent(type, { clientX: at.x, clientY: at.y, button: 0, buttons: type === 'mousedown' ? 1 : 0, bubbles: true }));
+    let after = 0;
+    return new Promise<void>((done) => {
+      const timer = setInterval(() => {
+        if (window.__palintris === undefined && ++after > 3) { clearInterval(timer); done(); return; }
+        if (window.__palintris?.view().solved === true || window.__palintris === undefined) { press('mousedown'); press('mouseup'); }
+      }, 100);
+    });
+  }, route);
+  await solveCurrent(page);
+  await mash;
+  expect((await ui(page))?.phase).toBe('route');
+  expect(await page.evaluate(() => window.__palintris === undefined)).toBe(true);
+});
+
+test('et rom som gjenopptas uten trekk igjen, viser blindveien', async ({ page }) => {
+  const { ExpeditionMode } = await import('../src/game/modes/expedition');
+  const { isPalindrome } = await import('../src/core/palindrome');
+  const save = (commands: readonly unknown[]): string => JSON.stringify({
+    version: 1, records: { bestScore: 0, wins: 0, runs: 0 },
+    state: { seed: 43, floor: 3, phase: 'board', lives: 3, score: 315, streak: 2,
+      relics: ['extraMove'], route: 'guardian', commands, lastResult: null },
+  });
+  const level = new ExpeditionMode({ getItem: (): string => save([]), setItem: (): void => undefined }).load('current');
+  if (level === null) throw new Error('Mangler rom');
+  const { tiles, budget } = level;
+  // Ulike naboer fram og tilbake bruker opp trekkene uten å løse rommet.
+  const a = tiles.findIndex((tile, n) => {
+    const next = tiles[n + 1];
+    return next !== undefined && tile.symbol !== next.symbol && !tile.locked && !next.locked
+      && !isPalindrome([...tiles.slice(0, n), next, tile, ...tiles.slice(n + 2)]);
+  });
+  expect(a).toBeGreaterThanOrEqual(0);
+  const value = save(Array.from({ length: budget }, () => ({ type: 'swap', a, b: a + 1 })));
+  await page.addInitScript((v) => localStorage.setItem('palintris.expedition.v1', v), value);
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'resume');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  const h = hook(page);
+  expect((await h.view()).budgetLeft).toBe(0);
+  expect(await h.introVisible()).toBe(false);
+  await expect.poll(() => h.bannerVisible()).toBe(true);
+});
+
+const openRoom = async (page: Page, lives: number, introsSeen: readonly string[] = [], commands: readonly Command[] = []): Promise<void> => {
+  await page.addInitScript(({ key, save, room }) => {
+    if (localStorage.getItem(key) !== null) return;
+    localStorage.setItem(key, save);
+    localStorage.setItem('palintris.expedition.v1', room);
+  }, {
+    key: SAVE_KEY, save: JSON.stringify({ ...defaultSave(), introsSeen }),
+    room: JSON.stringify({ version: 1, records: { bestScore: 0, wins: 0, runs: 0 },
+      state: { seed: 43, floor: 3, phase: 'board', lives, score: 315, streak: 2, relics: ['mirror'], route: 'guardian', commands, lastResult: null } }),
+  });
+  await page.route('**/src/main.ts*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nObject.defineProperty(window, 'activeScene', { get: () => game.scene.getScenes(true).find(scene => scene.scene.key !== 'Boot') });` });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'resume');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  await hook(page).waitIdle();
+};
+const boardTexts = (page: Page): Promise<string> => page.evaluate(() => {
+  const walk = (objects: Phaser.GameObjects.GameObject[]): string[] => objects.flatMap((o) =>
+    o.type === 'Text' ? [(o as Phaser.GameObjects.Text).text] : o.type === 'Container' ? walk((o as Phaser.GameObjects.Container).list) : []);
+  return walk((window as unknown as { activeScene: Phaser.Scene }).activeScene.children.list).join('\n');
+});
+
+test('nytt verktøy i ekspedisjonen forklares én gang, uten tastatursnarveier', async ({ page }) => {
+  await openRoom(page, 3);
+  const h = hook(page);
+  expect(await h.introVisible()).toBe(true);
+  expect(await boardTexts(page)).toContain('Hold og dra over brikker · velg Speil');
+  expect(await boardTexts(page)).not.toContain('W speiler');
+  await h.dismissIntro();
+  await page.reload();
+  await expect(page.getByRole('status')).toBeHidden();
+  await openExpedition(page);
+  await clickAction(page, 'resume');
+  await page.waitForFunction(() => window.__palintris?.mode === 'expedition');
+  expect(await h.introVisible()).toBe(false);
+});
+
+test('et påbegynt rom forklarer ikke verktøyene når det gjenopptas', async ({ page }) => {
+  await openRoom(page, 3, [], [{ type: 'swap', a: 0, b: 1 }]);
+  const h = hook(page);
+  expect((await h.view()).movesUsed).toBe(1);
+  expect((await h.view()).budgetLeft).toBeGreaterThan(0);
+  expect(await h.introVisible()).toBe(false);
+});
+
+for (const [lives, button, dialog] of [
+  [2, 'Ofre ett liv · prøv rommet igjen', 'Poengene beholdes, Flyt nullstilles.'],
+  [1, 'Ofre siste liv · avslutt reisen', 'Reisen avsluttes.'],
+] as const) {
+  test(`med ${lives} liv sier rommet hva et offer betyr`, async ({ page }) => {
+    await openRoom(page, lives, ['w2-01']);
+    expect(await boardTexts(page)).toContain(button);
+    await tap(page, (await hook(page).zones()).reset);
+    await expect.poll(() => boardTexts(page)).toContain(dialog);
+  });
+}

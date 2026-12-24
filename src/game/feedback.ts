@@ -1,7 +1,7 @@
-import { matches } from '../core/palindrome';
+import { canBecomePalindrome, matches } from '../core/palindrome';
 import { levelId, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT, type StarMap } from '../core/progression';
 import type { Stars } from '../core/scoring';
-import type { Tile } from '../core/tiles';
+import type { Hand, Tile } from '../core/tiles';
 import type { AttemptFeedback, AttemptReason } from './mastery';
 
 export interface HarmonyProgress {
@@ -49,6 +49,16 @@ export const moveFeedback = (before: readonly Tile[], after: readonly Tile[], pr
 
   newMatchedIndexes.sort((a, b) => a - b);
   return { harmony, gained, flow: gained > 0 ? previousFlow + 1 : 0, newMatchedIndexes };
+};
+
+/** Hvorfor brettet er en blindvei, sagt slik at spilleren kan gjøre det annerledes neste gang. */
+export const deadEndTitle = (view: { readonly tiles: readonly Tile[]; readonly hand: Hand; readonly budgetLeft: number }): string => {
+  if (view.budgetLeft <= 0) return 'Tom for trekk';
+  if (!canBecomePalindrome(view.tiles, view.hand)) return 'Brikkene går ikke opp i par';
+  if (view.tiles.some((tile) => tile.movesLeft === 0)) return 'En brikke er tom for flytt';
+  // Her kan også låser, kvoter eller lenker stenge veien, så flere trekk er ikke sikkert nok.
+  if (view.tiles.some((tile) => tile.locked || tile.movesLeft !== undefined || tile.sticky === true)) return 'Ingen vei videre herfra';
+  return view.budgetLeft === 1 ? 'Ett trekk er ikke nok' : `${view.budgetLeft} trekk er ikke nok`;
 };
 
 const RESULT_TITLES: Readonly<Record<Stars, string>> = {
