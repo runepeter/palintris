@@ -31,7 +31,7 @@ test('avsluttet dagsbrett lagres og klokken står stille i menyen', async ({ pag
   const start = (await h.view()).tiles;
   const index = start.findIndex((tile, i) => {
     const next = start[i + 1];
-    if (next === undefined || tile.locked || next.locked) return false;
+    if (next === undefined || tile.locked || next.locked || matches(tile, next)) return false;
     const swapped = [...start];
     swapped[i] = next;
     swapped[i + 1] = tile;
