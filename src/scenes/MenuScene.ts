@@ -10,10 +10,12 @@ import { COLORS, cssColor, worldAccent } from '../theme/theme';
 import { makeBackdrop } from './art';
 import { services } from './services';
 import { TileView } from './TileView';
-import { makeButton, makeLabel, SCENE } from './ui';
+import { makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
 import { screenHeight, screenWidth } from './viewport';
 
 export class MenuScene extends Phaser.Scene {
+  private go: () => void = () => undefined;
+
   private readonly onResize = (): void => {
     this.children.removeAll(true);
     this.build();
@@ -23,6 +25,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     this.build();
+    onPrimaryKey(this, () => this.go());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
     if (services(this).settings().music && audio.isMusicPlaying() && audio.currentTrack() !== 'menu') audio.startMusic('menu');
@@ -46,6 +49,7 @@ export class MenuScene extends Phaser.Scene {
     const complete = journeyComplete(stars, access);
     const actionLabel = start ? 'Start reisen  →' : !complete ? 'Fortsett reisen  →' : (stars[destination] ?? 0) > 0 ? 'Spill igjen  →' : 'Spill bonusbrett  →';
     const go = (): void => { this.scene.start(SCENE.board, { mode: 'campaign', levelId: destination }); };
+    this.go = go;
 
     if (landscape) {
       const left = w * 0.27;

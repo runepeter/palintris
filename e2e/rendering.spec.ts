@@ -14,8 +14,10 @@ test('Retina bruker fysisk oppløsning og beholder treffpunkter etter resize', a
   await expect.poll(buffer).toEqual([1688, 780]);
   await h.waitIdle();
   const before = await h.view();
-  const a = await h.slot(0);
-  const b = await h.slot(1);
+  // Like naboer kan ikke byttes.
+  const index = before.tiles.findIndex((tile, i) => tile.symbol !== before.tiles[i + 1]?.symbol);
+  const a = await h.slot(index);
+  const b = await h.slot(index + 1);
   await page.mouse.click(a.x, a.y);
   await page.mouse.click(b.x, b.y);
   await h.waitIdle();

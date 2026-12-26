@@ -6,7 +6,7 @@ import { solve } from '../../core/solver';
 import type { GestureEnv, PointerEvt, Target } from '../gestures';
 import { fixedWindow, GestureMachine } from '../gestures';
 import { KeyboardController } from '../keyboard';
-import { changesNothing, FastLengdeMode, FAST_LENGDE_LEVELS, movesNeeded } from '../modes/fastlengde';
+import { FastLengdeMode, FAST_LENGDE_LEVELS, movesNeeded } from '../modes/fastlengde';
 
 const env = (count: number, length: number): GestureEnv => ({
   count: () => count, isLocked: () => false, hasWild: () => false, canRemove: () => false, canSegment: () => true, segmentLength: () => length,
@@ -104,14 +104,6 @@ describe('prøvebrettene', () => {
       moves.push(res.firstMove);
     }
     expect(moves).toHaveLength(level.target);
-  });
-
-  it('kjenner igjen trekk som ikke endrer brettet', () => {
-    const level = mode.load('fast-01');
-    if (level === null) throw new Error('fast-01');
-    expect(changesNothing(level.rules, level, { type: 'mirror', from: 1, to: 4 })).toBe(true);
-    expect(changesNothing(level.rules, level, { type: 'mirror', from: 2, to: 5 })).toBe(false);
-    expect(changesNothing(level.rules, level, { type: 'mirror', from: 0, to: 2 })).toBe(false);
   });
 
   it('regner ut hvor mange trekk som trengs', () => {

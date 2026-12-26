@@ -245,10 +245,6 @@ export class TileView extends Phaser.GameObjects.Container {
 
     this.ring.clear();
     const f = this.current;
-    if (f.segment) {
-      this.ring.fillStyle(COLORS.glow, 0.23);
-      this.ring.fillRoundedRect(-s / 2, -s / 2, s, s, r);
-    }
     if (f.matched) {
       this.ring.lineStyle(6, COLORS.success, 0.15);
       this.ring.strokeRoundedRect(-s / 2 - 2, -s / 2 - 2, s + 4, s + 4, r + 2);
@@ -258,8 +254,8 @@ export class TileView extends Phaser.GameObjects.Container {
       this.ring.lineStyle(1, COLORS.gold, 0.3);
       this.ring.strokeRoundedRect(-s / 2 - 2, -s / 2 - 2, s + 4, s + 4, r + 2);
     }
-    if (f.selected || f.cursor) {
-      this.ring.lineStyle(3, COLORS.ink, f.selected ? 1 : 0.5);
+    if (f.selected || f.segment || f.cursor) {
+      this.ring.lineStyle(3, COLORS.ink, f.selected || f.segment ? 1 : 0.5);
       this.ring.strokeRoundedRect(-s / 2 - 4, -s / 2 - 4, s + 8, s + 8, r + 3);
     }
     this.setAlpha(f.ghost ? 0.5 : 1);

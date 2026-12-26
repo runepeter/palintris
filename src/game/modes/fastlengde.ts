@@ -1,9 +1,7 @@
-import type { MoveCommand } from '../../core/commands';
 import { makeRules, type Rules } from '../../core/rules';
 import { starsFor } from '../../core/scoring';
 import { solve } from '../../core/solver';
-import { applyMove } from '../../core/step';
-import { makeSnapshot, makeTile, type Hand, type Tile } from '../../core/tiles';
+import { makeTile, type Hand, type Tile } from '../../core/tiles';
 import type { IntroSpec } from '../intro';
 import type { BoardMode, ModeLevel, SolvedOutcome } from './types';
 
@@ -47,12 +45,6 @@ interface Board {
   readonly tiles: readonly Tile[];
   readonly hand: Hand;
 }
-
-/** Sant når trekket er lovlig, men lar symbolene stå i samme rekkefølge. */
-export const changesNothing = (rules: Rules, board: Board, move: MoveCommand): boolean => {
-  const next = applyMove(rules, makeSnapshot(board.tiles, board.hand), move);
-  return next.ok && next.value.tiles.every((tile, i) => tile.symbol === board.tiles[i]?.symbol);
-};
 
 /** Prøvebrettene har høyst 2520 stillinger, så svaret kan regnes ut direkte. */
 export const movesNeeded = (rules: Rules, board: Board): number | null => {

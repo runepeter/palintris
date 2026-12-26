@@ -30,6 +30,7 @@ const REJECTED: Readonly<Record<SessionReject, string>> = {
   maxLength: 'Rekken kan ikke bli lengre',
   nothingToUndo: 'Ingenting å angre',
   outOfRange: 'Slipp steinen over en nabo',
+  noEffect: 'Ingen endring. Trekket er gratis',
   disposed: 'Brettet er avsluttet',
 };
 
@@ -102,7 +103,7 @@ export class QuestGame {
     }
     this.landed = null;
     const before = this.view.tiles;
-    const result = this.current.session.dispatch(cmd);
+    const result = this.current.session.play(cmd);
     if (!result.ok) {
       this.say(REJECTED[result.reason]);
       return false;

@@ -34,6 +34,8 @@ export interface SolvedOutcome {
   readonly nextLevelId: string | null;
   readonly nextUnlocked: boolean;
   readonly worldJustUnlocked: number | null;
+  /** Bare for seieren som gjorde hele reisen ferdig, ikke for bonusbrett og omspill etterpå. */
+  readonly journeyCompleted?: boolean;
 }
 
 /** Ekstra tall fra brettet som bare tidsbaserte moduser bryr seg om. */
