@@ -126,6 +126,17 @@ export const tap = async (page: Page, p: { x: number; y: number }): Promise<void
   await page.mouse.click(p.x, p.y);
 };
 
+/** Legger rammen med fast lengde over utsnittet og velger handlingen i menyen. */
+export const playFixed = async (page: Page, from: number, to: number, action: 'mirror' | 'rotateLeft' | 'rotateRight'): Promise<void> => {
+  const h = hook(page);
+  await h.waitIdle();
+  await tap(page, await h.slot(from + Math.floor((to - from) / 2)));
+  await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
+  const button = (await h.menu())?.find((item) => item.action === action);
+  if (button === undefined) throw new Error(`menyen mangler ${action}`);
+  await tap(page, button);
+};
+
 /** Lukker introoverlayet hvis det er synlig ved sidelast, ellers no-op. */
 export const dismissIntroIfVisible = async (page: Page): Promise<void> => {
   const h = hook(page);

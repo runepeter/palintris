@@ -168,7 +168,7 @@ test('reset på urørt brett beholder betalt glimt; et ekte trekk fjerner marker
 });
 
 const w5Stars = [...[1, 2, 3, 4].flatMap(world => levelIds(world, 12)), 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
-const allIntros = ['w1-01', 'w2-01', 'w3-01', 'w4-01', 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
+const allIntros = ['w1-01', 'w2-01', 'w2-01-fast', 'w3-01', 'w3-01-fast', 'w4-01', 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
 
 test('hånd med joker og fjern har lesbar glimtknapp og hint ved 360x500', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 500 });

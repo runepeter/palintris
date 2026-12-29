@@ -48,8 +48,8 @@ describe('QuestGame', () => {
       game.next();
     }
     expect(texts.get('w1-01')).toContain('naboen');
-    expect(texts.get('w2-01')).toContain('rotere');
-    expect(texts.get('w3-01')).toContain('speile');
+    expect(texts.get('w2-01')).toContain('Roter 3');
+    expect(texts.get('w3-01')).toContain('Speil 4');
   });
 
   it('roser bare trekk som gir nye par, og sier hvor nær spilleren er', () => {

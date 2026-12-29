@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { rotationControlsLayout } from '../src/game/moveAnimation';
-import { dismissIntroIfVisible, drag, hook, pauseAnimationClock, tap } from './helpers';
+import { dismissIntroIfVisible, drag, hook, pauseAnimationClock, playFixed, tap } from './helpers';
 
 type Cmd =
   | { type: 'swap'; a: number; b: number }
@@ -11,9 +11,9 @@ type Cmd =
   | { type: 'insertWild'; at: number }
   | { type: 'remove'; tileId: number };
 
-interface Level { id: string; solution: Cmd[]; tiles: { id: number }[] }
+interface Level { id: string; solution: Cmd[]; tiles: { id: number }[]; allowedOps: string[]; segmentLength?: number }
 
-const LEVEL_ID = 'w3-02';
+const LEVEL_ID = 'w3-06';
 const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const level = campaign.levels.find((l) => l.id === LEVEL_ID);
 if (level === undefined) throw new Error(`fant ikke ${LEVEL_ID}`);
@@ -25,29 +25,19 @@ const perform = async (page: Page, cmd: Cmd): Promise<void> => {
     await drag(page, await h.slot(cmd.a), await h.slot(cmd.b));
     return;
   }
-  if (cmd.type === 'rotate' && cmd.to - cmd.from === 1) {
-    await drag(page, await h.slot(cmd.from), await h.slot(cmd.to));
-    return;
-  }
   if (cmd.type === 'rotate' || cmd.type === 'mirror') {
-    await tap(page, await h.slot(cmd.from));
-    await tap(page, await h.slot(cmd.to));
-    const menu = await h.menu();
-    if (menu === null) throw new Error('segmentmeny åpnet ikke');
-    const action = cmd.type === 'mirror' ? 'mirror' : cmd.dir === 'left' ? 'rotateLeft' : 'rotateRight';
-    const btn = menu.find((m) => m.action === action);
-    if (btn === undefined) throw new Error(`meny mangler handling ${action}`);
-    await tap(page, btn);
+    await playFixed(page, cmd.from, cmd.to, cmd.type === 'mirror' ? 'mirror' : cmd.dir === 'left' ? 'rotateLeft' : 'rotateRight');
     return;
   }
-  throw new Error(`w3-02 skal ikke ha hånd-trekk: ${cmd.type}`);
+  throw new Error(`${LEVEL_ID} skal ikke ha hånd-trekk: ${cmd.type}`);
 };
 
-test('løser et hårnålnivå med drag og trykk, angrer underveis, får stjerner', async ({ page }) => {
+test('løser et hårnålnivå med rammen, angrer underveis, får stjerner', async ({ page }) => {
   await page.clock.install();
   await page.goto(`/?level=${LEVEL_ID}`);
   const h = hook(page);
-  await page.waitForFunction(() => window.__palintris?.levelId === 'w3-02');
+  await page.waitForFunction((id) => window.__palintris?.levelId === id, LEVEL_ID);
+  await dismissIntroIfVisible(page);
   await h.waitIdle();
   const start = await h.view();
   expect(start.tiles.length).toBeGreaterThanOrEqual(7);
@@ -68,7 +58,8 @@ test('løser et hårnålnivå med drag og trykk, angrer underveis, får stjerner
   await page.waitForFunction(() => window.__palintris?.view().solved === true, undefined, { timeout: 15_000 });
   const done = await h.view();
   expect(done.stars).toBeGreaterThanOrEqual(1);
-  expect(done.movesUsed).toBe(level.solution.length);
+  // Løsningen kan ha trekk som ikke endrer rekken, og de er gratis.
+  expect(done.movesUsed).toBeLessThanOrEqual(level.solution.length);
 });
 
 test('første trekk fyller harmonimåleren og bygger flyt', async ({ page }) => {
@@ -152,7 +143,7 @@ test('angre og reset avbryter ikke en tydelig trekkanimasjon', async ({ page }) 
 
 for (const [id, viewport] of [
   ['w4-05', { width: 390, height: 844 }], ['w4-05', { width: 844, height: 390 }],
-  ['w6-01', { width: 844, height: 390 }], ['w6-01', { width: 740, height: 360 }],
+  ['w6-02', { width: 844, height: 390 }], ['w6-02', { width: 740, height: 360 }],
 ] as const) {
   test(`verktøymenyen på ${id} dekker ingen valgte brikker ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -163,22 +154,25 @@ for (const [id, viewport] of [
     await h.waitIdle();
     const { slots, tile } = await h.screenLayout();
     const { tiles } = await h.view();
-    const from = tiles.findIndex((_, i) => tiles.slice(i, i + 3).length === 3 && tiles.slice(i, i + 3).every((t) => !t.locked));
-    await tap(page, await h.slot(from));
-    await tap(page, await h.slot(from + 2));
+    const board = campaign.levels.find((l) => l.id === id);
+    const length = board?.segmentLength;
+    if (board === undefined || length === undefined) throw new Error(`${id} mangler fast lengde`);
+    const from = tiles.findIndex((_, i) => i + length <= tiles.length && tiles.slice(i, i + length).every((t) => !t.locked));
+    await tap(page, await h.slot(from + Math.floor((length - 1) / 2)));
     const menu = await h.menu();
-    expect(menu).toHaveLength(3);
+    const actions = board.allowedOps.includes('mirror') ? ['mirror'] : ['rotateLeft', 'rotateRight'];
+    expect(menu?.map((item) => item.action)).toEqual(actions);
     // Knappene er 78 × 50 px.
     for (const item of menu ?? []) {
       expect(item.x + 39).toBeLessThanOrEqual(viewport.width);
       expect(item.y + 25).toBeLessThanOrEqual(viewport.height);
-      for (const slot of slots.slice(from, from + 3)) {
+      for (const slot of slots.slice(from, from + length)) {
         expect(Math.abs(item.x - slot.x) >= 39 + tile / 2 || Math.abs(item.y - slot.y) >= 25 + tile / 2).toBe(true);
       }
     }
-    const mirror = menu?.find((item) => item.action === 'mirror');
-    if (mirror === undefined) throw new Error('Mangler Speil');
-    await tap(page, mirror);
+    const action = menu?.[0];
+    if (action === undefined) throw new Error('Menyen er tom');
+    await tap(page, action);
     await h.waitIdle();
     expect(await h.menu()).toBeNull();
   });

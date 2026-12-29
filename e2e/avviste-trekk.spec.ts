@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
-import { hook, pauseAnimationClock } from './helpers';
+import { hook, pauseAnimationClock, playFixed } from './helpers';
 import { startJourney } from './menu-navigation';
 
 type BoardWindow = Window & { rejectScene: Phaser.Scene };
@@ -12,7 +12,7 @@ const enter = async (page: Page, id: string): Promise<void> => {
   const stars: Record<string, { stars: 3; contentVersion: 1 }> = {};
   for (let w = 1; w <= world; w++) for (let i = 1; i <= (w === world ? n - 1 : 15); i++) stars[`w${w}-${String(i).padStart(2, '0')}`] = { stars: 3, contentVersion: 1 };
   for (const trial of ['journey-quota-01', 'journey-center-01']) stars[trial] = { stars: 3, contentVersion: 1 };
-  const save = { ...defaultSave(), stars, introsSeen: ['w1-01', 'w2-01', 'w3-01', 'w4-01'] };
+  const save = { ...defaultSave(), stars, introsSeen: ['w1-01', 'w2-01', 'w2-01-fast', 'w3-01', 'w4-01'] };
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: SAVE_KEY, value: JSON.stringify(save) });
   await page.clock.install();
   await page.goto('/');
@@ -60,9 +60,9 @@ test('bytte av like brikker er gratis og blir forklart', async ({ page }) => {
   await enter(page, 'w1-04');
   const h = hook(page);
   const before = await h.view();
-  expect(before.tiles[1]?.symbol).toBe(before.tiles[2]?.symbol);
-  const from = await h.slot(1);
-  const to = await h.slot(2);
+  expect(before.tiles[2]?.symbol).toBe(before.tiles[3]?.symbol);
+  const from = await h.slot(2);
+  const to = await h.slot(3);
   await pauseAnimationClock(page);
   await page.mouse.click(from.x, from.y);
   await page.clock.runFor(16);
@@ -101,13 +101,8 @@ test('brett med lås viser ikke «Hele brettet»', async ({ page }) => {
 test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) => {
   await enter(page, 'w2-07');
   const h = hook(page);
-  const press = async (which: 0 | 1): Promise<void> => {
-    const at = await page.evaluate((i) => {
-      const controls = (window as unknown as BoardWindow).rejectScene.children.getByName('rotation-controls') as Phaser.GameObjects.Container;
-      const button = controls.list[i] as Phaser.GameObjects.Container;
-      return { x: button.x, y: button.y };
-    }, which);
-    await page.mouse.click(at.x, at.y);
+  const turn = async (): Promise<void> => {
+    await playFixed(page, 0, 2, (await h.view()).movesUsed % 2 === 0 ? 'rotateLeft' : 'rotateRight');
     await h.waitIdle();
   };
   const title = (): Promise<string | undefined> => page.evaluate(() => {
@@ -117,8 +112,8 @@ test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) =>
     return texts.find((text) => text === 'Tom for trekk' || text.endsWith('ikke nok'));
   });
   // Fram og tilbake gir samme brett med færre trekk igjen.
-  while ((await h.view()).budgetLeft > 1) await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  while ((await h.view()).budgetLeft > 1) await turn();
   await expect.poll(title).toBe('Ett trekk er ikke nok');
-  await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  await turn();
   await expect.poll(title).toBe('Tom for trekk');
 });
