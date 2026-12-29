@@ -37,13 +37,14 @@ describe('fast utsnittslengde', () => {
 });
 
 describe('ett verktøy med fast lengde per brett', () => {
-  it('avviser Roter og Speil sammen, og lengder uten mening', () => {
+  it('avviser flere flytteverktøy sammen, og lengder uten mening', () => {
+    expect(() => makeRules(['swap', 'mirror'], 4)).toThrow('Bytt');
     expect(() => makeRules(['rotate', 'mirror'], 4)).toThrow('ikke begge');
     for (const length of [0, 2, 3.5, 15]) expect(() => makeRules(['mirror'], length)).toThrow('Ugyldig fast lengde');
   });
 
   it('sier hvilket verktøy som er fast', () => {
-    expect(fixedTool(makeRules(['swap', 'mirror'], 4))).toEqual({ tool: 'mirror', length: 4 });
+    expect(fixedTool(makeRules(['mirror', 'insertWild'], 4))).toEqual({ tool: 'mirror', length: 4 });
     expect(fixedTool(makeRules(['rotate'], 3))).toEqual({ tool: 'rotate', length: 3 });
     expect(fixedTool(makeRules(['swap', 'rotate', 'mirror']))).toBeNull();
     expect(fixedTool(makeRules(['swap'], 4))).toBeNull();
@@ -59,9 +60,9 @@ describe('generering med fast lengde', () => {
   it('brettet bærer lengden, og både målet og løsningen følger den', () => {
     fc.assert(fc.property(
       fc.integer({ min: 0, max: 10_000 }), fc.constantFrom('mirror' as const, 'rotate' as const), fc.integer({ min: 3, max: 5 }),
-      fc.boolean(), fc.integer({ min: 0, max: 1 }), fc.integer({ min: 0, max: 1 }),
-      (n, tool, segmentLength, swap, hand, locked) => {
-        const level = makeLevel({ ...recipe, allowedOps: [...(swap ? ['swap' as const] : []), tool, ...(hand > 0 ? ['insertWild' as const, 'remove' as const] : [])],
+      fc.integer({ min: 0, max: 1 }), fc.integer({ min: 0, max: 1 }),
+      (n, tool, segmentLength, hand, locked) => {
+        const level = makeLevel({ ...recipe, allowedOps: [tool, ...(hand > 0 ? ['insertWild' as const, 'remove' as const] : [])],
           segmentLength, movesRange: [1, 5], hand: { wild: hand, remove: hand }, lockedRange: [locked, locked] }, { id: `fast-${n}`, contentVersion: 1, attempts: 10 });
         if (level === null) return;
         expect(level.segmentLength).toBe(segmentLength);
@@ -73,15 +74,15 @@ describe('generering med fast lengde', () => {
   });
 
   it('finner brett også når rekken er like lang som utsnittet, og gir opp når den er kortere', () => {
-    const make = (length: number) => makeLevel({ ...recipe, allowedOps: ['swap', 'mirror'], lengthRange: [length, length], movesRange: [1, 4] }, { id: 'kort', contentVersion: 1 });
+    const make = (length: number) => makeLevel({ ...recipe, allowedOps: ['rotate'], lengthRange: [length, length], movesRange: [1, 4] }, { id: 'kort', contentVersion: 1 });
     expect(make(4)).not.toBeNull();
     expect(makeLevel({ ...recipe, lengthRange: [3, 3], movesRange: [1, 4] }, { id: 'kort', contentVersion: 1 })).toBeNull();
   });
 
   it('introkravet gjelder også med fast lengde', () => {
-    const level = makeLevel({ ...recipe, allowedOps: ['swap', 'mirror'], movesRange: [2, 3] }, { id: 'intro', contentVersion: 1, introOf: 'mirror', attempts: 500, requireExact: true });
+    const level = makeLevel({ ...recipe, allowedOps: ['mirror', 'remove'], hand: { wild: 0, remove: 1 }, movesRange: [2, 3] }, { id: 'intro', contentVersion: 1, introOf: 'mirror', attempts: 500, requireExact: true });
     if (level === null) throw new Error('fant ikke introbrett');
-    expect(solve({ rules: makeRules(['swap']), tiles: level.tiles, hand: level.hand, maxMoves: level.target, limits: { states: 20_000 } }).status).toBe('unreachableWithinBudget');
+    expect(solve({ rules: makeRules(['remove']), tiles: level.tiles, hand: level.hand, maxMoves: level.target, limits: { states: 20_000 } }).status).toBe('unreachableWithinBudget');
   });
 
   it('frie brett får ikke noe lengdefelt', () => {
