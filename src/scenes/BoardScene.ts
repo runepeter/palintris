@@ -11,15 +11,15 @@ import { campaignProgress, markIntroSeen, setDailyProgress } from '../core/stora
 import { makeTile, WILD_SYMBOL } from '../core/tiles';
 import { BLITZ, BlitzClock, blitzBonusMs } from '../game/blitz';
 import { mmss } from '../game/daily';
-import { dailyRuleIntro, ruleName, type FixedRule } from '../game/fixedRule';
 import { ActivePlayClock } from '../game/mastery';
 import { blitzUrgency, deadEndTitle, harmonyProgress, moveFeedback } from '../game/feedback';
 import type { GestureState, HintReason, Intent, Target } from '../game/gestures';
 import { GestureMachine } from '../game/gestures';
 import { intentToCommand } from '../game/intents';
 import type { IntroSpec } from '../game/intro';
-import { FIRST_SWAP_ID, FIRST_TOOLS_ID, HELP_ID, helpSpec, isFirstHelp } from '../game/help';
-import { introFor, introSatisfiedBy } from '../game/intro';
+import { FIRST_FRAME_ID, FIRST_SWAP_ID, FIRST_TOOLS_ID, HELP_ID, helpSpec, isFirstHelp, knowsFrame } from '../game/help';
+import { fixedIntro, introFor, introSatisfiedBy } from '../game/intro';
+import { getCampaignLevel } from '../content/campaign';
 import { operationSummary, segmentOptions } from '../game/operations';
 import type { KeyCode } from '../game/keyboard';
 import { KeyboardController } from '../game/keyboard';
@@ -28,7 +28,7 @@ import { computeLayout, hitGap, hitTile } from '../game/layout';
 import { BLITZ_NEXT } from '../game/modes/blitz';
 import type { BoardMode, ModeLevel } from '../game/modes/types';
 import { moveAnimationFor, rotationControlsLayout, wholeRotationPath, rotationPoint, type MoveAnimation, type RotationPath } from '../game/moveAnimation';
-import { fastLengdeIntro, fastLengdeTool, isFastLengdeStart, movesNeeded } from '../game/modes/fastlengde';
+import { FAST_LENGDE_LEVELS, isFastLengdeStart, movesNeeded } from '../game/modes/fastlengde';
 import { STICKY_LEVELS } from '../game/modes/sticky';
 import type { SessionReject, SessionView } from '../game/session';
 import { BoardSession, type SessionHint } from '../game/session';
@@ -847,7 +847,7 @@ export class BoardScene extends Phaser.Scene {
       const r = this.dispatch(cmd);
       if (!r.ok) {
         const message = r.reason === 'notAllowed'
-          ? `Ikke på dette brettet · ${operationSummary(this.level.rules.allowedOps, false)}`
+          ? `Ikke på dette brettet · ${operationSummary(this.level.rules, false)}`
           : undefined;
         this.showHint(r.reason, at ?? undefined, message);
         if (r.reason === 'noEffect') audio.playSelect();
@@ -935,7 +935,9 @@ export class BoardScene extends Phaser.Scene {
     this.frameGfx.clear();
     if (span === null || this.view.solved || this.level.rules.segmentLength === undefined) return;
     const side = this.layout.tile * this.layout.scale;
-    this.frameGfx.lineStyle(4, COLORS.ink, 1);
+    // Rød ramme: låsen gjør utsnittet ulovlig, og kjernen forklarer det hvis spilleren prøver.
+    const blocked = this.view.tiles.slice(span.from, span.to + 1).some((tile) => tile.locked);
+    this.frameGfx.lineStyle(4, blocked ? COLORS.danger : COLORS.ink, 1);
     for (const slot of this.layout.slots.slice(span.from, span.to + 1)) {
       const p = this.screenPoint(slot.x, slot.y);
       this.frameGfx.strokeRoundedRect(p.x - side / 2, p.y - side / 2, side, side, RADIUS.button);
@@ -1276,41 +1278,43 @@ export class BoardScene extends Phaser.Scene {
       return;
     }
     if (this.modeKind === 'fastlengde') {
-      this.introSpec = isFastLengdeStart(this.levelId) ? fastLengdeIntro(this.levelId) : null;
+      this.introSpec = isFastLengdeStart(this.levelId) ? fixedIntro(this.levelId, this.level.rules) : null;
       if (this.introSpec !== null) this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
       return;
     }
     const s = services(this);
-    const spec = this.modeKind === 'campaign' ? introFor(this.levelId) : this.firstToolsSpec();
+    const seen = s.store.data.introsSeen;
+    const own = this.modeKind === 'campaign' ? introFor(this.levelId, this.level.rules) : this.firstToolsSpec();
+    const spec = own !== null && !seen.includes(own.id) ? own : this.firstFrameSpec();
     if (spec === null) return;
-    if (s.store.data.introsSeen.includes(spec.id)) return;
     this.introSpec = spec;
     this.intro = new IntroOverlay(this, spec, s.settings().reducedMotion, () => this.dismissIntro());
   }
 
+  /** Den som kan fritt utsnitt fra før, har likevel ikke lært å flytte rammen. */
+  private firstFrameSpec(): IntroSpec | null {
+    if (knowsFrame(services(this).store.data.introsSeen) || this.commands.length > 0 || this.view.movesUsed > 0) return null;
+    return fixedIntro(FIRST_FRAME_ID, this.level.rules);
+  }
+
   private firstToolsSpec(): IntroSpec | null {
-    const ops = this.level.rules.allowedOps;
+    const { rules } = this.level;
+    const ops = rules.allowedOps;
+    // Brett med fast lengde forklares av firstFrameSpec.
+    if (rules.segmentLength !== undefined) return null;
     if (this.modeKind !== 'daily' && this.modeKind !== 'blitz' && this.modeKind !== 'expedition') return null;
     // Påbegynte brett forklares ikke: dagsklokken går alt, og rommet kan være tapt.
     if (this.commands.length > 0 || this.view.movesUsed > 0) return null;
-    const rule = this.dailyRule();
-    if (rule !== null) return dailyRuleIntro(rule);
-    if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(ops), id: FIRST_TOOLS_ID };
+    if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(rules), id: FIRST_TOOLS_ID };
     const { introsSeen, stars } = services(this).store.data;
     const knowsGoal = ['w1-01', FIRST_TOOLS_ID].some((id) => introsSeen.includes(id)) || (stars['w1-01']?.stars ?? 0) > 0;
-    return knowsGoal ? null : { ...helpSpec(ops), id: FIRST_SWAP_ID };
-  }
-
-  /** Fast lengde brukes annerledes enn utsnittene i kampanjen, så den forklares også for den som kan dem. */
-  private dailyRule(): FixedRule | null {
-    const { allowedOps, segmentLength } = this.level.rules;
-    if (this.modeKind !== 'daily' || segmentLength === undefined) return null;
-    return { tool: allowedOps.has('mirror') ? 'mirror' : 'rotate', length: segmentLength };
+    return knowsGoal ? null : { ...helpSpec(rules), id: FIRST_SWAP_ID };
   }
 
   private hasLearnedSegments(): boolean {
     const save = services(this).store.data;
-    return save.introsSeen.includes('w2-01') || (save.stars['w2-01']?.stars ?? 0) > 0;
+    // Stjerner på w2-01 viser bare at fritt utsnitt er lært når brettet har fritt utsnitt.
+    return save.introsSeen.includes('w2-01') || (getCampaignLevel('w2-01')?.segmentLength === undefined && (save.stars['w2-01']?.stars ?? 0) > 0);
   }
 
   /**
@@ -1346,8 +1350,7 @@ export class BoardScene extends Phaser.Scene {
     if (this.intro !== null || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null) return;
     this.machine.reset();
     this.syncGestureVisuals();
-    const rule = this.dailyRule();
-    this.introSpec = (this.modeKind === 'fastlengde' ? fastLengdeIntro(this.levelId) : rule === null ? null : { ...dailyRuleIntro(rule), id: HELP_ID }) ?? helpSpec(this.level.rules.allowedOps);
+    this.introSpec = helpSpec(this.level.rules);
     this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
     // Brettflaten krymper for panelet; samme omlegging som ved resize.
     this.onResize();
@@ -1683,17 +1686,14 @@ export class BoardScene extends Phaser.Scene {
         return { top: `${this.view.budgetLeft} trekk igjen`, topSize: HUD_TOP,
           bottom: `Rom ${run?.floor ?? 1}/9 · ${run?.lives ?? 0} liv · ${run?.score ?? 0} p`,
           harmony: `${this.harmonyText()} · Mål ${this.level.target}`,
-          operations: operationSummary(this.level.rules.allowedOps), topColor: this.view.budgetLeft <= 1 ? COLORS.danger : COLORS.star };
+          operations: operationSummary(this.level.rules), topColor: this.view.budgetLeft <= 1 ? COLORS.danger : COLORS.star };
       }
       case 'sticky':
         return { top: moves, topSize: HUD_TOP, bottom: `Sticky ${this.level.n}/3 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: 'Nabobytte · Lenkede par flyttes sammen' };
       case 'fastlengde':
-        return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/10 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: `${fastLengdeTool(this.level)} · trykk og dra rammen` };
-      case 'daily': {
-        const rule = this.dailyRule();
-        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(),
-          operations: rule === null ? operationSummary(this.level.rules.allowedOps) : `Dagens regel: ${ruleName(rule)} · trykk og dra rammen` };
-      }
+        return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/${FAST_LENGDE_LEVELS.length} · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
+      case 'daily':
+        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules).replace('Tillatt', 'Dagens regel') };
       case 'blitz': {
         const urgent = blitzUrgency(this.clock.remainingMs);
         return {
@@ -1701,13 +1701,13 @@ export class BoardScene extends Phaser.Scene {
           topSize: HUD_CLOCK,
           bottom: urgent ? `SISTE SEKUNDER · Løst ${services(this).modes.blitz.solved}` : `Løst ${services(this).modes.blitz.solved} · ${moves}`,
           harmony: this.harmonyText(),
-          operations: operationSummary(this.level.rules.allowedOps),
+          operations: operationSummary(this.level.rules),
           topColor: urgent ? COLORS.danger : COLORS.ink,
           urgent,
         };
       }
       case 'free':
-        return { top: moves, topSize: HUD_TOP, bottom: `Fri spilling · Verden ${this.level.world}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules.allowedOps) };
+        return { top: moves, topSize: HUD_TOP, bottom: `Fri spilling · Verden ${this.level.world}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
       case 'campaign': {
         if (this.level.displayTitle !== undefined) {
           return { top: this.level.displayTitle, topSize: HUD_TOP,
@@ -1715,7 +1715,7 @@ export class BoardScene extends Phaser.Scene {
             operations: this.level.bonusGoal === undefined ? 'Tallet følger brikken · 0 = ingen flytt' : `Valgfri bonus: ◆ i midten · bonusmål ${this.level.bonusTarget ?? '—'}` };
         }
         const budget = this.level.showBudget ? ` · Budsjett ${this.view.budgetLeft}` : '';
-        return { top: moves, topSize: HUD_TOP, bottom: `Verden ${this.level.world} · Nivå ${this.level.n}${budget}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules.allowedOps) };
+        return { top: moves, topSize: HUD_TOP, bottom: `Verden ${this.level.world} · Nivå ${this.level.n}${budget}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
       }
     }
   }
@@ -1873,7 +1873,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private speilglimtHelp(quote: SessionHint): SpeilglimtInstruction {
-    return speilglimtInstruction(quote.move, this.view.tiles, this.rotationAvailable());
+    return speilglimtInstruction(quote.move, this.view.tiles, this.rotationAvailable(), this.level.rules.segmentLength !== undefined);
   }
 
   private clearSpeilglimt(forget = true): void {

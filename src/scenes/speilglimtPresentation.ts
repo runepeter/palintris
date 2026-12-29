@@ -37,12 +37,13 @@ export const speilglimtHandLayout = (width: number, height: number, wild: boolea
 
 const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-export const speilglimtInstruction = (move: MoveCommand, tiles: readonly Tile[], wholeBoardButtons = false): SpeilglimtInstruction => {
+export const speilglimtInstruction = (move: MoveCommand, tiles: readonly Tile[], wholeBoardButtons = false, fixedLength = false): SpeilglimtInstruction => {
   switch (move.type) {
     case 'swap': return { text: 'Bytt de to markerte brikkene.', short: 'Bytt de to markerte', indices: [move.a, move.b], gap: null, glyph: '⇄', wholeBoard: null };
     case 'rotate': {
       const glyph = move.dir === 'left' ? '⟲' : '⟳';
-      const way = move.dir === 'left' ? 'Venstre' : 'Høyre';
+      // Samme ord som i verktøymenyen.
+      const way = fixedLength ? (move.dir === 'left' ? 'Mot klokka' : 'Med klokka') : move.dir === 'left' ? 'Venstre' : 'Høyre';
       if (wholeBoardButtons && move.from === 0 && move.to === tiles.length - 1) {
         const arrow = move.dir === 'left' ? '←' : '→';
         return { text: `Trykk «Hele brettet ${arrow}».`, short: `Trykk Hele brettet ${arrow}`, indices: [], gap: null, glyph: null, wholeBoard: move.dir };
