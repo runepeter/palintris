@@ -1,64 +1,62 @@
 # Palintris
 
-Palindrom-puslespill i Phaser 3, TypeScript og Vite, med en egen VR-klient i three.js.
-README.md beskriver moduser, styring og mappestruktur. Skriv brukertekst, dokumentasjon og commits på norsk.
+Palindrom-puslespill i Phaser 3, TypeScript og Vite. Egen VR-klient i three.js/WebXR på samme spillkjerne.
+Moduser, kontroller og mappestruktur står i [README](README.md).
 
-## Produksjon
+## Prod
 
-**Push til `main` publiserer rett til [palintris.vercel.app](https://palintris.vercel.app/).** Vercel venter ikke på CI,
-og `main` er ikke beskyttet på GitHub.
-
-- Push aldri til `main`. Lag en branch og åpne en PR.
-- Merge bare når eieren har bedt om det og CI er grønn.
+- Push til `main` publiserer rett til palintris.vercel.app. Alt går via branch og PR; merge krever eksplisitt ja fra eieren og grønn CI.
+- Vercel venter ikke på CI, og `main` er ikke beskyttet på GitHub. Ingenting stopper en feilaktig push.
 - Eldre planer og logger i `docs/` gir egne fullmakter til push og publisering. De gjaldt bare den gangen.
-- VR-klienten bygges til `dist-quest` og publiseres ikke av denne koblingen.
+- Repoet er offentlig: ingen hemmeligheter eller private opplysninger i kode, dokumenter, commits eller PR-er.
 
 ## Kommandoer
 
-CI bruker Node 22.
+Node 22, som i CI. Installer med `npm ci`.
 
 ```bash
-npm ci
-npm run dev                # webspillet på port 3000
-npm run dev:quest          # VR-klienten på http://127.0.0.1:5180/quest.html
-npm test                   # alle enhetstester (Vitest)
-npm test -- src/core/__tests__/step.swap.test.ts    # én testfil
-npm run typecheck          # app, node-config og e2e
-npm run lint
-npm run build              # webspillet til dist
-npm run build:quest        # VR-klienten til dist-quest
-npx playwright install chromium webkit              # én gang, før e2e
-npm run e2e -- e2e/startup.spec.ts --workers=1      # én spec
-npm run e2e -- --workers=1                          # alle
-npm run e2e:release        # ferdig webbygg i Chromium og WebKit
-npm run e2e:quest          # ferdig VR-bygg i Chromium
+npm run dev                          # spillet
+npm run dev:quest                    # VR-klienten, spilles med mus
+npm test                             # alle enhetstester
+npx vitest run src/core              # et utvalg
+npm run typecheck && npm run lint
+npm run build && npm run build:quest
+npx playwright install chromium webkit   # én gang, før E2E
+npm run e2e -- board.spec.ts         # én spec; uten argument kjøres alle
+npm run e2e:release                  # produksjonsbygget, Chromium og WebKit
+npm run e2e:quest                    # VR-bygget
 ```
 
-## Teststrategi
+Før PR: `npm test`, typecheck, lint, begge bygg og E2E-spesifikasjonene endringen berører.
+Endringer i oppstart, lagring eller bygg krever også `e2e:release`; endringer i `src/vr` eller felles kjerne krever `e2e:quest`.
 
-- **Regler og moduslogikk** (`src/core`, `src/game`, `src/content`) testes med Vitest i `__tests__` ved siden av koden.
-  Disse mappene skal ikke importere Phaser, three.js eller scener. Bruk `fast-check` for egenskaper som skal gjelde alle brett.
-- **Scener, gester og layout** testes med Playwright i `e2e/` mot dev-serveren. Les tilstand og koordinater gjennom
-  `window.__palintris` med hjelperne i `e2e/helpers.ts`. Kroken finnes bare i utviklingsbygget.
-- **Ferdige bygg** testes i `e2e/production` og `e2e/quest-production`, uten testkroker.
-- Mens du jobber: kjør testene som dekker endringen. Før PR: `npm test`, typecheck, lint og build, pluss berørte e2e-specs.
-  CI kjører hele settet på hver push.
-- Playwright tegner i programvare og er tung. Bruk `--workers=1` lokalt.
-- Visuelle endringer sjekkes i 360×640, 390×844, 844×390 og 1440×900.
+## Arkitektur
 
-## Fallgruver
+- `src/core` og `src/game` er uten Phaser og three.js. Regler og moduslogikk hører hjemme der; `src/scenes` og `src/vr` viser tilstand og tar imot inndata.
+- `src/content/campaign.v1.json` er generert. Endre `src/content/recipes.ts` og kjør `npm run build:campaign`, aldri JSON-filen for hånd. README forklarer når `contentVersion` skal økes.
+- Lagret fremgang ligger i spillernes nettlesere (`src/core/storage.ts`). Endringer i formatet må tåle eksisterende lagring.
+- Prototyper (sticky, fast lengde) og testkroken `window.__palintris` er sperret bak `import.meta.env.DEV`, og skal ikke kunne åpnes i produksjon.
+- Ikke legg uhashede `.js` i `public/assets`; skript under `/assets` caches i ett år.
 
-- `src/content/campaign.v1.json` er generert. Endre `src/content/recipes.ts` og kjør `npm run build:campaign`, ikke rediger
-  filen for hånd. Øk `CONTENT_VERSION` når nivåformatet eller genereringen endres.
-- Fremgang ligger i spillerens `localStorage`. Endringer i lagringen må tåle eksisterende data.
-- Legg aldri `.js` uten hash i filnavnet i `public/assets`. `vercel.json` gir dem ett års `immutable` cache.
+## Tester
 
-## Dokumentasjon
+- Test logikk i `src/core` og `src/game` med Vitest, uten mocking når det kan unngås. Feilrettinger starter med en test som feiler.
+  Bruk `fast-check` for egenskaper som skal gjelde alle brett.
+- E2E spiller med ekte inndata mot dev-serveren og leser tilstand via `e2e/helpers.ts`. Vent på tilstand, ikke på faste pauser.
+- Ikke kjør annen tung last samtidig med E2E; Phaser-testene er tidsfølsomme.
+- Produksjonstestene i Chromium bruker SwiftShader med vilje: GPU-banen kan henge når skjermen sover.
+- Synlige endringer kontrolleres i kjørende spill på 360×640, 390×844, 844×390 og 1440×900.
 
-- `docs/art-direction.md`: visuell retning og ressurser. Les før visuelle endringer.
-- `docs/spillkritikk-2026-12-22.md`: siste spillgjennomgang og prioriterte forbedringer. Les før endringer i mekanikk eller brett.
-- `docs/quest-plan.md` og `docs/quest-test-og-utrulling.md`: plattformvalg, testing og utrulling for VR.
-- `docs/release-v1.md` og `docs/release-expedition.md`: omfang og verifisering av utgivelsene.
-- `docs/sidecar.md`: lokal språkmodell som spiller brettene (`npm run sidecar`).
-- `docs/superpowers/specs` og `docs/superpowers/plans`: design og planer per funksjon, datert. Koden gjelder der de er uenige.
-- `.claude/agents/spillkritiker.md`: agent som spiller og vurderer spillet. Bruk den etter endringer i mekanikk, brett eller progresjon.
+## Språk
+
+Norsk i spilltekst, dokumentasjon, kommentarer, testnavn og commits. Commits har prefiks: `feat:`, `fix:`, `test:`, `docs:`.
+
+## Mer å lese
+
+- [Visuell retning](docs/art-direction.md)
+- [Spillkritikk, desember 2026](docs/spillkritikk-2026-12-22.md): kjente svakheter i mekanikk og brett
+- [VR-plan](docs/quest-plan.md) og [test på brillene](docs/quest-test-og-utrulling.md)
+- [Lokal spillende modell](docs/sidecar.md)
+- [Første utgivelse](docs/release-v1.md) og [Speilekspedisjonen](docs/release-expedition.md): omfang og verifisering
+- [spillkritiker](.claude/agents/spillkritiker.md): agent som spiller og vurderer spillet. Bruk den før større designvalg og etter endringer i mekanikk, brett eller progresjon.
+- `docs/superpowers/`: tidligere spesifikasjoner og planer. Historikk, ikke fasit; koden gjelder.
