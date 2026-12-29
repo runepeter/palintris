@@ -254,11 +254,10 @@ test('hele reisen kan også spilles med mus og én hånd utenfor VR', async ({ p
         await frames(page);
         await page.mouse.up();
       } else if (move.type === 'rotate' || move.type === 'mirror') {
-        for (const i of [move.from, move.to]) {
-          const at = await slot(i);
-          await page.mouse.click(at.x, at.y);
-        }
-        if (move.to - move.from > 1) await button(move.type === 'mirror' ? 'mirror' : move.dir === 'left' ? 'rotateLeft' : 'rotateRight');
+        // Med fast lengde legger ett trykk rammen rundt steinen.
+        const at = await slot(move.from + Math.floor((move.to - move.from) / 2));
+        await page.mouse.click(at.x, at.y);
+        await button(move.type === 'mirror' ? 'mirror' : move.dir === 'left' ? 'rotateLeft' : 'rotateRight');
       }
       expect((await call.view(page)).movesUsed, `${id} ${JSON.stringify(move)}: ${await call.message(page)}`).toBe(view.movesUsed + 1);
     }
