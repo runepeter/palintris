@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { DAILY_VERSION } from '../content/daily';
 import { CONTENT_VERSION } from '../content/recipes';
 import { createRng, hashString } from '../core/rng';
 import { SolverClient } from '../core/solverClient';
@@ -62,7 +63,7 @@ export const createServices = (): Services => {
   const worker = new Worker(new URL('../core/solver.worker.ts', import.meta.url), { type: 'module' });
   const modes: Modes = {
     campaign: new CampaignMode(store),
-    daily: new DailyMode(store, CONTENT_VERSION, () => new Date()),
+    daily: new DailyMode(store, DAILY_VERSION, () => new Date()),
     blitz: newBlitz(store),
     free: new FreeMode(CONTENT_VERSION, createRng(Date.now() >>> 0)),
     sticky: new StickyMode(),

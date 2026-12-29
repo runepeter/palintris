@@ -1,16 +1,17 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { DAILY_CYCLE, DAILY_TARGETS, DAILY_VERSION } from '../../content/daily';
+import { solve } from '../../core/solver';
 import type { DailyAttempt, SaveData, StorageLike } from '../../core/storage';
 import { defaultSave } from '../../core/storage';
 import {
   bestAttempt,
   formatDailyDate,
   DAILY_BUDGET,
-  dailyLevel,
+  dailyPuzzle,
   dailyPuzzleId,
-  dailyRecipe,
   dailyShareText,
   displayStreak,
-  isoWeekDates,
   parseDailyPuzzleId,
   sharedAttempt,
   streakAfter,
@@ -53,80 +54,35 @@ describe('datonøkler og puslespill-id', () => {
   });
 });
 
-describe('isoWeekDates', () => {
-  it('tirsdag gir mandag og tirsdag', () => {
-    expect(isoWeekDates('2026-09-08')).toEqual(['2026-09-07', '2026-09-08']);
+describe('dailyPuzzle', () => {
+  const day = (dateKey: string, offset: number): string =>
+    utcDateKey(new Date(Date.parse(`${dateKey}T00:00:00.000Z`) + offset * 86_400_000));
+
+  it('gir et brett for alle datoer, også lenge før og etter i dag', () => {
+    fc.assert(fc.property(fc.integer({ min: -20_000, max: 20_000 }), (offset) => {
+      expect(dailyPuzzle(day('2026-12-29', offset), DAILY_VERSION)).not.toBeNull();
+    }));
   });
 
-  it('mandag gir én dato', () => {
-    expect(isoWeekDates('2026-09-07')).toEqual(['2026-09-07']);
-  });
-
-  it('søndag gir hele uken fra mandag', () => {
-    expect(isoWeekDates('2026-09-13')).toEqual([
-      '2026-09-07',
-      '2026-09-08',
-      '2026-09-09',
-      '2026-09-10',
-      '2026-09-11',
-      '2026-09-12',
-      '2026-09-13',
-    ]);
-  });
-
-  it('krysser månedsskifte', () => {
-    expect(isoWeekDates('2026-03-01')).toEqual([
-      '2026-02-23',
-      '2026-02-24',
-      '2026-02-25',
-      '2026-02-26',
-      '2026-02-27',
-      '2026-02-28',
-      '2026-03-01',
-    ]);
-  });
-});
-
-describe('dailyLevel', () => {
-  it('er deterministisk for samme dato', () => {
-    const a = dailyLevel('2026-09-07', 1);
-    const b = dailyLevel('2026-09-07', 1);
-    expect(a).not.toBeNull();
-    expect(a).toEqual(b);
-    expect(a?.id).toBe(dailyPuzzleId('2026-09-07', 1));
-  });
-
-  it('gir ulike brett for to dager i samme uke', () => {
-    const mon = dailyLevel('2026-09-07', 1);
-    const tue = dailyLevel('2026-09-08', 1);
-    expect(mon).not.toBeNull();
-    expect(tue).not.toBeNull();
-    expect(mon?.tiles.map((t) => t.symbol).join('')).not.toBe(tue?.tiles.map((t) => t.symbol).join(''));
-  });
-
-  it('gir null for ugyldig datonøkkel', () => {
-    expect(dailyLevel('ikke-en-dato', 1)).toBeNull();
-  });
-
-  it('gir brett hver dag i 21 dager, med både mål 2 og mål 3', () => {
-    const targets: number[] = [];
-    const start = Date.parse('2026-09-08T00:00:00.000Z');
-    for (let i = 0; i < 21; i++) {
-      const dateKey = utcDateKey(new Date(start + i * 86_400_000));
-      const level = dailyLevel(dateKey, 1);
-      expect(level, dateKey).not.toBeNull();
-      if (level !== null) targets.push(level.target);
+  it('bytter regel hver dag, og følger ukens mål', () => {
+    for (let i = 0; i < 400; i++) {
+      const today = dailyPuzzle(day('2026-12-28', i), DAILY_VERSION);
+      const tomorrow = dailyPuzzle(day('2026-12-28', i + 1), DAILY_VERSION);
+      expect(today?.rule).not.toEqual(tomorrow?.rule);
+      expect(today?.target).toBe(DAILY_TARGETS[i % 7]);
     }
-    expect(targets).toHaveLength(21);
-    // Mål over 3 finnes ikke for denne oppskriften; se kommentaren på DAILY_RECIPE.
-    expect([...new Set(targets)].sort()).toEqual([2, 3]);
   });
-});
 
-describe('dailyRecipe', () => {
-  it('gir minMoves 2 på mandag og 3 på torsdag', () => {
-    expect(dailyRecipe('2026-09-14').movesRange[0]).toBe(2);
-    expect(dailyRecipe('2026-09-17').movesRange[0]).toBe(3);
+  it('gir samme brett igjen først etter et halvt år', () => {
+    const first = dailyPuzzle('2026-12-29', DAILY_VERSION);
+    expect(dailyPuzzle(day('2026-12-29', DAILY_CYCLE), DAILY_VERSION)).toBe(first);
+    for (let i = 1; i < DAILY_CYCLE; i++) expect(dailyPuzzle(day('2026-12-29', i), DAILY_VERSION)).not.toBe(first);
+  });
+
+  it('gir null for ugyldig dato og for den gamle versjonen', () => {
+    expect(dailyPuzzle('ikke-en-dato', DAILY_VERSION)).toBeNull();
+    expect(dailyPuzzle('2026-02-30', DAILY_VERSION)).toBeNull();
+    expect(dailyPuzzle('2026-12-29', 1)).toBeNull();
   });
 });
 
@@ -168,8 +124,13 @@ describe('dailyShareText', () => {
   it('har tre linjer med trekk, mål, tid og ruter', () => {
     const text = dailyShareText(attempt());
     expect(text).toBe(
-      [`Palintris ${dailyPuzzleId('2026-09-08', 1)}`, '3 trekk · mål 2 · 1:05 · forsøk 1', '🟩🟩🟨'].join('\n')
+      ['Palintris Daglig · 8. september', '3 trekk · mål 2 · 1:05 · forsøk 1', '🟩🟩🟨'].join('\n')
     );
+  });
+
+  it('nevner dagens regel', () => {
+    const text = dailyShareText(attempt({ puzzleId: dailyPuzzleId('2026-12-29', DAILY_VERSION) }));
+    expect(text.split('\n')[0]).toBe('Palintris Daglig · 29. desember · Roter 4');
   });
 
   it('gir bare grønne ruter når målet er nådd', () => {
@@ -244,12 +205,12 @@ describe('DailyMode', () => {
   const now = (): Date => new Date('2026-09-07T12:00:00.000Z');
 
   it('todayId følger klokken og innholdsversjonen', () => {
-    const mode = new DailyMode(new SaveStore(mem()), 1, now);
-    expect(mode.todayId()).toBe(dailyPuzzleId('2026-09-07', 1));
+    const mode = new DailyMode(new SaveStore(mem()), DAILY_VERSION, now);
+    expect(mode.todayId()).toBe(dailyPuzzleId('2026-09-07', DAILY_VERSION));
   });
 
   it('load gir tidtaking uten budsjettvisning', () => {
-    const mode = new DailyMode(new SaveStore(mem()), 1, now);
+    const mode = new DailyMode(new SaveStore(mem()), DAILY_VERSION, now);
     const lvl = mode.load(mode.todayId());
     expect(lvl).not.toBeNull();
     if (lvl === null) return;
@@ -261,9 +222,32 @@ describe('DailyMode', () => {
     expect(mode.load('w1-01')).toBeNull();
   });
 
+  it('hver ukedag har ett verktøy med fast lengde, og løseren er enig i målet', () => {
+    for (let i = 0; i < 7; i++) {
+      const at = (): Date => new Date(Date.UTC(2026, 11, 28 + i, 12));
+      const mode = new DailyMode(new SaveStore(mem()), DAILY_VERSION, at);
+      const lvl = mode.load(mode.todayId())!;
+      expect(lvl.rules.allowedOps.size).toBe(1);
+      expect(lvl.rules.segmentLength).toBeGreaterThanOrEqual(3);
+      const res = solve({ rules: lvl.rules, tiles: lvl.tiles, hand: lvl.hand, maxMoves: 6, limits: { states: 200_000 } });
+      expect(res).toMatchObject({ status: 'solved', moves: lvl.target });
+    }
+  });
+
+  it('rekka fortsetter for den som alt løste det gamle brettet samme dag', () => {
+    const store = new SaveStore(mem());
+    const old = ['2026-09-06', '2026-09-07'].map((d) => attempt({ puzzleId: dailyPuzzleId(d, 1) }));
+    store.update((d) => ({ ...d, daily: { attempts: old, streak: 2 } }));
+    const mode = new DailyMode(store, DAILY_VERSION, now);
+    expect(displayStreak(store.data, '2026-09-07')).toBe(2);
+    mode.onSolved(mode.todayId(), 5);
+    expect(store.data.daily.streak).toBe(2);
+    expect(store.data.daily.attempts.at(-1)?.attempt).toBe(1);
+  });
+
   it('registrerer forsøk 1 og 2 og setter streak første dag', () => {
     const store = new SaveStore(mem());
-    const mode = new DailyMode(store, 1, now);
+    const mode = new DailyMode(store, DAILY_VERSION, now);
     const id = mode.todayId();
     const lvl = mode.load(id)!;
 
@@ -286,7 +270,7 @@ describe('DailyMode', () => {
 
   it('bruker 0 ms når info mangler og fjerner inProgress', () => {
     const store = new SaveStore(mem());
-    const mode = new DailyMode(store, 1, now);
+    const mode = new DailyMode(store, DAILY_VERSION, now);
     const id = mode.todayId();
     store.update((d) => ({
       ...d,
@@ -305,7 +289,7 @@ describe('DailyMode', () => {
 
   it('ukjent id gir null-utfall uten lagring', () => {
     const store = new SaveStore(mem());
-    const mode = new DailyMode(store, 1, now);
+    const mode = new DailyMode(store, DAILY_VERSION, now);
     const out = mode.onSolved('tull', 2);
     expect(out.stars).toBe(0);
     expect(store.data.daily.attempts).toHaveLength(0);

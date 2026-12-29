@@ -1,4 +1,5 @@
 import type { OpName } from '../core/rules';
+import { DAILY_RULE_ID } from './fixedRule';
 import type { IntroSpec } from './intro';
 
 export const HELP_ID = 'help';
@@ -6,7 +7,8 @@ export const HELP_ID = 'help';
 export const FIRST_TOOLS_ID = 'first-tools';
 /** Det samme for den som starter der uten å ha sett målet og byttet i w1-01. */
 export const FIRST_SWAP_ID = 'first-swap';
-export const isFirstHelp = (id: string | undefined): boolean => id === FIRST_TOOLS_ID || id === FIRST_SWAP_ID;
+/** Forklaringer som kommer av seg selv; klokken venter mens de står. */
+export const isFirstHelp = (id: string | undefined): boolean => id === FIRST_TOOLS_ID || id === FIRST_SWAP_ID || id === DAILY_RULE_ID;
 
 /**
  * Hjelpepanelet for brettets tillatte verktøy, vist i introoverlayet. «locked» som mekanikk
