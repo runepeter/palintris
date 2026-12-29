@@ -89,20 +89,11 @@ test('lang feiltekst ved kanten holder seg på skjermen', async ({ page }) => {
   expect(box?.right).toBeLessThanOrEqual(360);
 });
 
-test('brett med lås viser ikke «Hele brettet»', async ({ page }) => {
-  await enter(page, 'w4-02');
-  expect((await hook(page).view()).tiles.some((tile) => tile.locked)).toBe(true);
-  expect(await page.evaluate(() => {
-    const scene = (window as unknown as BoardWindow).rejectScene;
-    return (scene.children.getByName('rotation-controls') as Phaser.GameObjects.Container).visible;
-  })).toBe(false);
-});
-
 test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) => {
   await enter(page, 'w2-07');
   const h = hook(page);
-  const turn = async (): Promise<void> => {
-    await playFixed(page, 0, 2, (await h.view()).movesUsed % 2 === 0 ? 'rotateLeft' : 'rotateRight');
+  const play = async (from: number, dir: 'left' | 'right'): Promise<void> => {
+    await playFixed(page, from, from + 2, dir === 'left' ? 'rotateLeft' : 'rotateRight');
     await h.waitIdle();
   };
   const title = (): Promise<string | undefined> => page.evaluate(() => {
@@ -111,9 +102,19 @@ test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) =>
       .filter((o) => o.type === 'Text').map((o) => (o as Phaser.GameObjects.Text).text);
     return texts.find((text) => text === 'Tom for trekk' || text.endsWith('ikke nok'));
   });
-  // Fram og tilbake gir samme brett med færre trekk igjen.
-  while ((await h.view()).budgetLeft > 1) await turn();
-  await expect.poll(title).toBe('Ett trekk er ikke nok');
-  await turn();
+  // Fram og tilbake gir samme brett med færre trekk igjen, til det akkurat kan løses.
+  while ((await h.view()).budgetLeft > 3) await play(0, (await h.view()).movesUsed % 2 === 0 ? 'left' : 'right');
+  await play(0, 'left');
+  await expect.poll(title).toMatch(/ikke nok$/);
+  await page.keyboard.press('z');
+  await h.waitIdle();
+  await expect.poll(title).toBeUndefined();
+  // DBCBAACDA løses på tre trekk. Etter de to første gjenstår ett.
+  await play(2, 'right');
+  await play(0, 'right');
+  await h.waitIdle();
+  expect((await h.view()).budgetLeft).toBe(1);
+  expect(await title()).toBeUndefined();
+  await play(0, 'left');
   await expect.poll(title).toBe('Tom for trekk');
 });

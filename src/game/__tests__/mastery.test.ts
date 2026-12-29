@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCampaignLevel } from '../../content/campaign';
 import { CAMPAIGN_VERSION } from '../../content/recipes';
 import { defaultSave, type FirstAttempt, type SaveData } from '../../core/storage';
-import { ActivePlayClock, attemptFeedback, classify, familyFor, masteryOffer, masteryProgressCount, practiceDestination, recentFirstAttempts } from '../mastery';
+import { ActivePlayClock, attemptFeedback, classify, familyFor, masteryOffer, masteryProgressCount, oneStrongFromOffer, practiceDestination, recentFirstAttempts } from '../mastery';
 
 const attempt = (id: string, ordinal: number, patch: Partial<FirstAttempt> = {}): FirstAttempt => ({
   levelId: id, contentVersion: CAMPAIGN_VERSION, ordinal, activeMs: 1000, movesMade: 2, undoCount: 0,
@@ -77,6 +77,14 @@ describe('oppnåelig mestringsteller', () => {
     expect(masteryProgressCount(defaultSave(), 1)).toBe(0);
     expect(masteryProgressCount(dataWith([attempt('w1-01', 1)]), 1)).toBe(1);
     expect(masteryProgressCount(remaining([]), 1)).toBeNull();
+  });
+  it('nevner sterke forsøk først når ett gjenstår til prøven', () => {
+    const strong = (n: number): SaveData => dataWith(Array.from({ length: n }, (_, i) => attempt(`w1-0${i + 1}`, i + 1)));
+    expect([0, 1, 2, 3].map((n) => oneStrongFromOffer(strong(n), 1))).toEqual([false, false, true, false]);
+    const mastered = strong(2);
+    expect(oneStrongFromOffer({ ...mastered, campaign: { ...mastered.campaign!, access: { offeredCheckpoints: [], masteredWorlds: [1] } } }, 1)).toBe(false);
+    // Uten introduksjonen til verden 2 åpner ikke ett forsøk til noe ennå.
+    expect(oneStrongFromOffer(dataWith([attempt('w2-02', 1), attempt('w2-03', 2)]), 2)).toBe(false);
   });
   it('trenger minst tre mulige sterke når ingen allerede teller', () => {
     expect(masteryProgressCount(remaining(['w1-13']), 1)).toBeNull();

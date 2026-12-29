@@ -142,3 +142,17 @@ export const dismissIntroIfVisible = async (page: Page): Promise<void> => {
   const h = hook(page);
   if (await h.introVisible()) await h.dismissIntro();
 };
+
+/** Roterer et utsnitt slik en spiller gjør: trykk på første og siste brikke, så på Venstre eller Høyre. */
+export const rotateSegment = async (page: Page, from: number, to: number, dir: 'left' | 'right'): Promise<void> => {
+  const h = hook(page);
+  await tap(page, await h.slot(from));
+  await tap(page, await h.slot(to));
+  const action = dir === 'left' ? 'rotateLeft' : 'rotateRight';
+  const item = (await h.menu())?.find((entry) => entry.action === action);
+  if (item === undefined) throw new Error(`Mangler ${action} i menyen`);
+  await tap(page, item);
+};
+
+export const rotateWhole = async (page: Page, dir: 'left' | 'right'): Promise<void> =>
+  rotateSegment(page, 0, (await hook(page).view()).tiles.length - 1, dir);
