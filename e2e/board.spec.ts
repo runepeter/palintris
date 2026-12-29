@@ -14,7 +14,7 @@ type Cmd =
 interface Level { id: string; solution: Cmd[]; tiles: { id: number }[] }
 
 const LEVEL_ID = 'w3-02';
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const level = campaign.levels.find((l) => l.id === LEVEL_ID);
 if (level === undefined) throw new Error(`fant ikke ${LEVEL_ID}`);
 

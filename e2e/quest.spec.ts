@@ -14,7 +14,7 @@ type Mode = 'controller' | 'hand';
 interface Point { readonly x: number; readonly y: number; readonly z: number }
 
 // Playwright kan ikke importere JSON uten importattributt, så innholdet leses fra fil.
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as CampaignContent;
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as CampaignContent;
 
 test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, getCampaignLevel } from '../../content/campaign';
+import { CAMPAIGN_VERSION } from '../../content/recipes';
 import { campaignProgress, defaultSave, parseSave, type FirstAttempt, type SaveData } from '../../core/storage';
 import { classify, masteryOffer, masteryProgressCount } from '../mastery';
 import { CampaignMode } from '../modes/campaign';
@@ -7,7 +8,7 @@ import { SaveStore } from '../saveStore';
 import { canUseSpeilglimt, debitSpeilglimt, earnedSpeilglimt, speilglimtBalance } from '../tools';
 
 const won = (ids: readonly string[]): SaveData => ({ ...defaultSave(), stars: Object.fromEntries(ids.map(id => [id, { stars: 3, contentVersion: 1 }])) });
-const attempt = (id = 'w1-04'): FirstAttempt => ({ levelId: id, contentVersion: 1, ordinal: 1, activeMs: 0, movesMade: 0, undoCount: 0 });
+const attempt = (id = 'w1-04'): FirstAttempt => ({ levelId: id, contentVersion: CAMPAIGN_VERSION, ordinal: 1, activeMs: 0, movesMade: 0, undoCount: 0 });
 const setup = (data = won(['w1-01', 'w1-02', 'w1-03'])) => {
   let saved = JSON.stringify(data);
   let fail = false;

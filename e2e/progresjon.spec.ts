@@ -9,7 +9,7 @@ import { drag, hook, pauseClock } from './helpers';
 import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 type SceneWindow = Window & { progressScene: Phaser.Scene };
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const star = { stars: 3, contentVersion: 1 };
 const levelIds = (world: number, count: number): string[] => Array.from({ length: count }, (_, i) => `w${world}-${String(i + 1).padStart(2, '0')}`);
 

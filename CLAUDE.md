@@ -33,7 +33,7 @@ Endringer i oppstart, lagring eller bygg krever også `e2e:release`; endringer i
 ## Arkitektur
 
 - `src/core` og `src/game` er uten Phaser og three.js. Regler og moduslogikk hører hjemme der; `src/scenes` og `src/vr` viser tilstand og tar imot inndata.
-- `src/content/campaign.v1.json` er generert. Endre `src/content/recipes.ts` og kjør `npm run build:campaign`, aldri JSON-filen for hånd. README forklarer når `contentVersion` skal økes.
+- `src/content/campaign.v2.json` er generert. Endre `src/content/recipes.ts` og kjør `npm run build:campaign`, aldri JSON-filen for hånd. README forklarer når `contentVersion` skal økes.
 - Lagret fremgang ligger i spillernes nettlesere (`src/core/storage.ts`). Endringer i formatet må tåle eksisterende lagring.
 - Prototyper (sticky, fast lengde) og testkroken `window.__palintris` er sperret bak `import.meta.env.DEV`, og skal ikke kunne åpnes i produksjon.
 - Ikke legg uhashede `.js` i `public/assets`; skript under `/assets` caches i ett år.

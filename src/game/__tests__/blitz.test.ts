@@ -91,9 +91,11 @@ describe('BLITZ_RECIPES', () => {
   it('er tre korte oppskrifter med klient-løser', () => {
     expect(BLITZ_RECIPES).toHaveLength(3);
     for (const r of BLITZ_RECIPES) {
-      expect(r.lengthRange).toEqual([4, 7]);
+      expect(r.lengthRange[0]).toBeGreaterThanOrEqual(4);
+      expect(r.lengthRange[1]).toBe(7);
       expect(r.solverStates).toBe(50000);
     }
+    expect(BLITZ_RECIPES.map((r) => [...r.allowedOps, r.segmentLength])).toEqual([['swap', undefined], ['rotate', 3], ['mirror', 4]]);
   });
 });
 

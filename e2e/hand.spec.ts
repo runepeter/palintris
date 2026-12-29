@@ -4,7 +4,7 @@ import { dismissIntroIfVisible, drag, hook } from './helpers';
 
 interface Level { id: string; hand: { wild: number; remove: number } }
 
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 
 // w6-01 har verken intro eller låste brikker, og hånden har både joker og fjern-ladning.
 const DEFAULT_ID = 'w6-01';

@@ -1,5 +1,5 @@
 import type { Level } from '../core/level';
-import data from './campaign.v1.json';
+import data from './campaign.v2.json';
 
 export interface CampaignContent {
   readonly contentVersion: number;

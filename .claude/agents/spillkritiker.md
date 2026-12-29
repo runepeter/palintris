@@ -44,7 +44,7 @@ Gi 0–2 per akse: 0 = svikter, 1 = delvis, 2 = holder profesjonelt nivå. Begru
 1. **Kjernemekanikk.** Er det en interessant beslutning i hvert trekk, eller finnes det en
    mekanisk oppskrift som alltid virker? Skaper verktøyene nye måter å tenke på, eller bare flere
    knapper? Når oppstår aha-øyeblikket?
-2. **Brettdesign og kurve.** Analysér alle brettene i `src/content/campaign.v1.json`, ikke bare
+2. **Brettdesign og kurve.** Analysér alle brettene i `src/content/campaign.v2.json`, ikke bare
    stikkprøver: trekk til mål, lengde, antall korteste løsninger, hvor ofte en grådig strategi når
    målet, om verdenens nye verktøy faktisk trengs, og hvor like brettene er. Gjenbruk løseren i
    `src/core`. Finn topper, flate partier og brett som burde kuttes.

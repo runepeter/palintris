@@ -8,7 +8,7 @@ import { rulesFor } from '../../core/level';
 import { isLevelUnlocked, isWorldUnlocked, nextLevelId, parseLevelId, WORLD_COUNT } from '../../core/progression';
 import { starsFor } from '../../core/scoring';
 import { campaignProgress, recordJourneyBadge, recordStars, type FirstAttempt, type SaveData } from '../../core/storage';
-import { attemptFeedback, masteryOffer } from '../mastery';
+import { attemptFeedback, isReplacedAttempt, masteryOffer } from '../mastery';
 import { canUseSpeilglimt, debitSpeilglimt, speilglimtBalance } from '../tools';
 import type { SessionView } from '../session';
 import type { SaveStore } from '../saveStore';
@@ -34,13 +34,14 @@ export class CampaignMode implements BoardMode {
     if (preview || level === undefined || !this.isUnlocked(id) || parseLevelId(id)?.n === 15) return;
     const progress = campaignProgress(this.store.data);
     const existing = progress.firstAttempts[id];
-    if (existing !== undefined) {
+    const stars = this.store.stars()[id] ?? 0;
+    if (existing !== undefined && !isReplacedAttempt(existing, level, stars)) {
       if (existing.end === undefined && existing.movesMade > 0) {
         this.updateAttempt(id, (a) => ({ ...a, end: { reason: 'interrupted', movesUsed: a.movesMade } }));
       }
       return;
     }
-    if ((this.store.stars()[id] ?? 0) > 0) return;
+    if (stars > 0) return;
     const ordinal = Math.max(0, ...Object.values(progress.firstAttempts).map((a) => a.ordinal)) + 1;
     const attempt: FirstAttempt = { levelId: id, contentVersion: level.contentVersion, ordinal, activeMs: 0, movesMade: 0, undoCount: 0 };
     this.store.update((d) => ({ ...d, campaign: { ...campaignProgress(d), firstAttempts: { ...campaignProgress(d).firstAttempts, [id]: attempt } } }));

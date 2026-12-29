@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getCampaignLevel } from '../../content/campaign';
+import { CAMPAIGN_VERSION } from '../../content/recipes';
 import { defaultSave, type FirstAttempt, type SaveData } from '../../core/storage';
 import { ActivePlayClock, attemptFeedback, classify, familyFor, masteryOffer, masteryProgressCount, practiceDestination, recentFirstAttempts } from '../mastery';
 
 const attempt = (id: string, ordinal: number, patch: Partial<FirstAttempt> = {}): FirstAttempt => ({
-  levelId: id, contentVersion: 1, ordinal, activeMs: 1000, movesMade: 2, undoCount: 0,
+  levelId: id, contentVersion: CAMPAIGN_VERSION, ordinal, activeMs: 1000, movesMade: 2, undoCount: 0,
   end: { reason: 'solved', movesUsed: getCampaignLevel(id)!.target }, ...patch,
 });
 const dataWith = (attempts: FirstAttempt[]): SaveData => ({ ...defaultSave(),

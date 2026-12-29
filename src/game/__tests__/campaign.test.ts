@@ -151,8 +151,8 @@ describe('førsteforsøk og mestring', () => {
     const { mode, store, storage } = fixture();
     const paths: Record<string, readonly Command[]> = {
       'w1-01': [{ type: 'swap', a: 2, b: 3 }],
-      'w1-02': [{ type: 'swap', a: 2, b: 3 }],
-      'w1-03': [{ type: 'swap', a: 1, b: 2 }, { type: 'swap', a: 0, b: 1 }],
+      'w1-02': [{ type: 'swap', a: 0, b: 1 }],
+      'w1-03': [{ type: 'swap', a: 3, b: 4 }],
     };
     for (const [id, path] of Object.entries(paths)) {
       mode.beginAttempt(id);

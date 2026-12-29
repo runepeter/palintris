@@ -69,7 +69,7 @@ Se [plan og plattformvalg](docs/quest-plan.md) og [test og utrulling](docs/quest
 - `src/core` – ren spillogikk uten Phaser: brikker, trekk, regler, løser, poengsum,
   lagring.
 - `src/content` – kampanjeoppskrifter og det bygde nivåsettet
-  (`campaign.v1.json`).
+  (`campaign.v2.json`).
 - `src/game` – modusspesifikk logikk (kampanje, daglig, blitz, fri spilling),
   gestikk-tolkning og brettsesjonen scenen kjører mot.
 - `src/theme` – farger, fonter og andre designtokens.
@@ -81,7 +81,7 @@ Se [plan og plattformvalg](docs/quest-plan.md) og [test og utrulling](docs/quest
 
 ## Innhold
 
-Kampanjen ligger ferdig bygget i `src/content/campaign.v1.json` (`contentVersion: 1`).
+Kampanjen ligger ferdig bygget i `src/content/campaign.v2.json` (`contentVersion: 2`).
 Filen genereres fra oppskriftene i `src/content/recipes.ts` via:
 
 ```bash

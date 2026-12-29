@@ -9,7 +9,7 @@ import { drag, hook } from './helpers';
 import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 type GlimtWindow = Window & { glimtScene: Phaser.Scene };
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const labels = (page: Page): Promise<Array<{ text: string; x: number; y: number; hitWidth: number; hitHeight: number }>> => page.evaluate(() => {
   const walk = (objects: Phaser.GameObjects.GameObject[]): Array<{ text: string; x: number; y: number; hitWidth: number; hitHeight: number }> => objects.flatMap(object => {
     if ('visible' in object && object.visible === false) return [];
