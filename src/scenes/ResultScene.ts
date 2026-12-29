@@ -3,20 +3,21 @@ import { screenWidth, screenHeight } from './viewport';
 import { makeBackdrop } from './art';
 import Phaser from 'phaser';
 import { campaignProgress } from '../core/storage';
-import { speilglimtBalance } from '../game/tools';
-import { resultInfoRows, speilglimtResultLines } from './speilglimtPresentation';
+import { earnedSpeilglimt, speilglimtBalance } from '../game/tools';
+import { placeResultRows, RESULT_FRAME_WIDTH, resultFrame, type ResultRow } from './resultLayout';
+import { speilglimtResultLine } from './speilglimtPresentation';
 import { journeyComplete, journeyDestination, journeyNextLevel } from '../game/journey';
-import { masteryProgressCount, masteryOffer, practiceDestination } from '../game/mastery';
+import { masteryOffer, oneStrongFromOffer, practiceDestination } from '../game/mastery';
 import { isWorldUnlocked, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT } from '../core/progression';
 import { dailyShareText, mmss, sharedAttempt } from '../game/daily';
 import { attemptFeedbackText, resultPresentation } from '../game/feedback';
 import { parseFreeLevelId } from '../game/modes/free';
 import type { SolvedOutcome } from '../game/modes/types';
-import { COLORS, cssColor, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
+import { COLORS, cssColor, durations, EASING, RADIUS, worldAccent } from '../theme/theme';
 import type { ModeKind } from './BoardScene';
 import { Effects } from './effects';
 import { services } from './services';
-import { contentWidth, copyText, guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
+import { copyText, guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
 
 interface ResultData {
   readonly mode: ModeKind;
@@ -80,8 +81,11 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private build(): void {
-    const landscape = screenHeight(this) < 560 && screenWidth(this) > screenHeight(this) * 1.25;
-    makeBackdrop(this, 'hero', landscape ? 720 : 480);
+    const w = screenWidth(this);
+    const h = screenHeight(this);
+    const frame = resultFrame(w, h);
+    const { landscape, summaryX, summaryWidth, sealY, buttonsX, buttonsTop } = frame;
+    makeBackdrop(this, 'hero', landscape ? RESULT_FRAME_WIDTH.landscape : RESULT_FRAME_WIDTH.portrait);
     const s = services(this);
     const reducedMotion = s.settings().reducedMotion;
     const d = durations(reducedMotion);
@@ -90,16 +94,8 @@ export class ResultScene extends Phaser.Scene {
     const parsed = this.mode === 'free' ? parseFreeLevelId(this.levelId) : parseLevelId(this.levelId);
     const trial = this.mode === 'campaign' ? journeyTrial(this.levelId) : undefined;
     const world = trial?.world ?? parsed?.world ?? 1;
-    const showSpeilglimt = this.mode === 'campaign' && parsed !== null;
     // Dagens brett hører ikke til en verden og bruker modusens egen farge.
     const accent = this.mode === 'daily' ? COLORS.inkMuted : worldAccent(world);
-    const h = screenHeight(this);
-    const w = screenWidth(this);
-    const cx = w / 2;
-    const summaryX = landscape ? cx - Math.min(170, w * 0.2) : cx;
-    const summaryY = landscape ? h * 0.52 : h * 0.31;
-    const titleY = landscape ? 78 : Math.min(h * 0.165, summaryY - 120);
-    const buttonsTop = landscape ? h * 0.39 : h * 0.66;
     const presentation = resultPresentation(this.outcome.stars, this.outcome.previousStars);
 
     const stars = s.store.stars();
@@ -108,61 +104,60 @@ export class ResultScene extends Phaser.Scene {
     const animate = !this.celebrated;
     // Samme dybde som teksten under, og lagt til først: stjernene faller bak den.
     if (animate && finale) effects.starFall(28, 0);
-    makeLabel(this, summaryX, titleY - 36, finale ? 'REISEN ER FULLFØRT' : this.resultEyebrow(world), {
+    this.fit(makeLabel(this, summaryX, frame.eyebrowY, finale ? 'REISEN ER FULLFØRT' : this.resultEyebrow(world), {
       size: 10, color: COLORS.star, font: 'body', bold: true,
-    }).setLetterSpacing(2.2);
-    const title = makeLabel(this, summaryX, titleY, finale ? 'Speilverdenen er åpen' : presentation.title, {
-      size: landscape ? 30 : Math.min(38, w * 0.095), color: COLORS.ink, bold: true,
-    }).setShadow(0, 3, cssColor(COLORS.shadow), 8, true, true);
-    const titleWidth = landscape ? Math.min(320, w / 2 - 36) : w - 40;
-    title.setScale(Math.min(1, titleWidth / title.width));
-    this.buildRatingSeal(summaryX, summaryY, accent, d, effects, animate);
+    }).setLetterSpacing(2.2), summaryWidth);
+    this.buildRatingSeal(summaryX, sealY, accent, d, effects, animate);
     this.celebrated = true;
+
+    const campaignLevel = this.mode === 'campaign' && trial === undefined;
+    const offer = campaignLevel ? masteryOffer(s.store.data, world) : null;
+    const checkpoint = offer === null ? null : s.modes.campaign.load(offer);
+    const adaptive = offer ?? (campaignLevel ? practiceDestination(s.store.data, world) : null);
+    const progressY = buttonsTop + (checkpoint !== null ? 180 : adaptive !== null ? 166 : 124);
+    const hasRoom = (y: number): boolean => y + 8 <= h - 16;
+    // Speilglimt nevnes først når spilleren har tjent ett og kan bruke det.
+    const glimtText = campaignLevel && parsed !== null && !finale && earnedSpeilglimt(s.store.data) > 0 ? this.glimtLine() : null;
+    // På de laveste telefonene fyller prøveknappen plassen nederst; da står linjen under trekktallet.
+    const glimtBelow = hasRoom(progressY);
+
+    const titleSize = landscape ? 30 : Math.min(38, w * 0.095);
+    const unlocked = this.outcome.worldJustUnlocked;
+    const rows: ResultRow<'title' | 'goal' | 'unlock' | 'finale' | 'bonus' | 'daily' | 'glimt' | 'best'>[] = [
+      ...(landscape ? [] : [{ key: 'title' as const, height: titleSize + 4 }]),
+      { key: 'goal', height: 22, drop: 'last' },
+      ...(unlocked === null ? [] : [{ key: 'unlock' as const, height: 42 }]),
+      ...(finale ? [{ key: 'finale' as const, height: 20 }] : []),
+      ...(trial?.bonusGoal === undefined ? [] : [{ key: 'bonus' as const, height: 20 }]),
+      ...(this.mode === 'daily' ? [{ key: 'daily' as const, height: 22 }] : []),
+      ...(glimtText !== null && !glimtBelow ? [{ key: 'glimt' as const, height: 18 }] : []),
+      ...(presentation.isPersonalBest && !finale ? [{ key: 'best' as const, height: 18, drop: 'first' as const }] : []),
+    ];
+    const placed = placeResultRows(frame, rows);
+    const titleY = placed.get('title') ?? frame.eyebrowY + 36;
+    this.fit(makeLabel(this, summaryX, titleY, finale ? 'Speilverdenen er åpen' : presentation.title, {
+      size: titleSize, color: COLORS.ink, bold: true,
+    }).setShadow(0, 3, cssColor(COLORS.shadow), 8, true, true), summaryWidth);
+    const line = (key: 'goal' | 'finale' | 'bonus' | 'daily' | 'glimt' | 'best', text: string, style: Parameters<typeof makeLabel>[4]): Phaser.GameObjects.Text | null => {
+      const y = placed.get(key);
+      return y === undefined ? null : this.fit(makeLabel(this, summaryX, y, text, style).setStroke(cssColor(COLORS.shadow), 4), summaryWidth);
+    };
     // Nådd bonus vurderes mot bonusruten, så det er den som vises.
     const goal = trial?.bonusTarget !== undefined && this.outcome.bonusEarned === true ? `bonusmål ${trial.bonusTarget}` : `mål ${this.target}`;
-    makeLabel(this, summaryX, summaryY + 83, `${this.movesUsed} trekk  ·  ${goal}`, {
-      size: 15, color: COLORS.inkMuted, font: 'body',
-    }).setStroke(cssColor(COLORS.shadow), 4);
-    const showBest = presentation.isPersonalBest && !finale;
-    if (showBest && !showSpeilglimt) {
-      makeLabel(this, summaryX, summaryY + 110, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'NYTT SPEIL ÅPNET', {
-        size: 11, color: COLORS.success, font: 'body', bold: true,
-      }).setLetterSpacing(1.5).setStroke(cssColor(COLORS.shadow), 4);
-    }
-    if (showSpeilglimt) {
-      const rows = resultInfoRows(landscape ? h - 16 - summaryY : buttonsTop - 29 - 4 - summaryY, showBest, this.outcome.worldJustUnlocked !== null);
-      if (rows.best !== null) {
-        makeLabel(this, summaryX, summaryY + rows.best, this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'NYTT SPEIL ÅPNET', {
-          size: 11, color: COLORS.success, font: 'body', bold: true,
-        }).setLetterSpacing(1.5).setStroke(cssColor(COLORS.shadow), 4);
-      }
-      if (rows.unlock !== null && this.outcome.worldJustUnlocked !== null) this.buildUnlockBanner(summaryX, summaryY + rows.unlock, this.outcome.worldJustUnlocked);
-      const solved = Object.entries(s.store.data.stars).filter(([id, record]) => parseLevelId(id) !== null && record.stars > 0).length;
-      const lines = speilglimtResultLines(solved, speilglimtBalance(s.store.data), this.outcome.assisted === true);
-      const texts = finale ? [this.finaleSummary(stars)] : rows.glimt.length === 2 ? [lines.balance, lines.progress] : [lines.compact];
-      const maxWidth = landscape ? w / 2 - 40 : w - 40;
-      rows.glimt.forEach((y, i) => {
-        const label = makeLabel(this, summaryX, summaryY + y, texts[i] ?? '', i === 0
-          ? { size: 12, color: COLORS.star, font: 'body', bold: true } : { size: 11, color: COLORS.inkMuted, font: 'body' });
-        label.setStroke(cssColor(COLORS.shadow), 4).setScale(Math.min(1, maxWidth / label.width));
-      });
-    }
-    if (finale && !showSpeilglimt) {
-      const label = makeLabel(this, summaryX, summaryY + 110, this.finaleSummary(stars), { size: 12, color: COLORS.star, font: 'body', bold: true });
-      label.setStroke(cssColor(COLORS.shadow), 4).setScale(Math.min(1, (landscape ? w / 2 - 40 : w - 40) / label.width));
-    }
+    line('goal', `${this.movesUsed} trekk  ·  ${goal}`, { size: 15, color: COLORS.inkMuted, font: 'body' });
+    line('best', this.outcome.previousStars > 0 ? 'NY PERSONLIG BESTE' : 'NYTT SPEIL ÅPNET', { size: 11, color: COLORS.success, font: 'body', bold: true });
+    line('finale', this.finaleSummary(stars), { size: 12, color: COLORS.star, font: 'body', bold: true });
     if (trial?.bonusGoal !== undefined) {
       const earned = this.outcome.bonusEarned === true;
       const held = s.store.data.journeyBadges?.includes(trial.id) === true;
-      makeLabel(this, summaryX, summaryY + 138, earned ? '◆ MIDTBONUS · riktig brikke i midten!' : held ? '◆ MIDTBONUS · merket er bevart' : 'Speilet er løst. Prøv med ◆ i midten!',
-        { size: landscape ? 11 : 12, color: earned || held ? COLORS.star : COLORS.inkMuted, font: 'body', bold: earned }).setStroke(cssColor(COLORS.shadow), 4);
+      line('bonus', earned ? '◆ MIDTBONUS · riktig brikke i midten!' : held ? '◆ MIDTBONUS · merket er bevart' : 'Speilet er løst. Prøv med ◆ i midten!',
+        { size: 12, color: earned || held ? COLORS.star : COLORS.inkMuted, font: 'body', bold: earned });
     }
-    if (this.mode === 'daily') this.buildDailyStats(summaryX, summaryY + (presentation.isPersonalBest ? 136 : 112));
-    if (this.outcome.worldJustUnlocked !== null && !showSpeilglimt) {
-      this.buildUnlockBanner(summaryX, summaryY + (presentation.isPersonalBest ? 142 : 116), this.outcome.worldJustUnlocked);
-    }
+    if (glimtText !== null) line('glimt', glimtText, { size: 12, color: COLORS.star, font: 'body' });
+    line('daily', this.dailyStats(), { size: 16, color: COLORS.inkMuted, font: 'body' });
+    const unlockY = placed.get('unlock');
+    if (unlocked !== null && unlockY !== undefined) this.buildUnlockBanner(summaryX, unlockY, unlocked, summaryWidth);
 
-    const buttonsX = landscape ? cx + Math.min(170, w * 0.2) : cx;
     if (this.mode === 'daily') {
       this.buildDailyButtons(buttonsX, buttonsTop, accent, landscape);
       return;
@@ -184,32 +179,30 @@ export class ResultScene extends Phaser.Scene {
       makeButton(this, { x: buttonsX, y: buttonsTop + 126, width: 268, height: 44, label: 'Øv mer: Spar flyttene', labelSize: 14, accent: COLORS.line,
         onClick: () => this.scene.start(SCENE.board, { mode: 'campaign', levelId: 'journey-quota-02' }) });
     }
-    if (this.mode === 'campaign' && trial === undefined) {
-      const offer = masteryOffer(s.store.data, world);
-      const practice = offer === null ? practiceDestination(s.store.data, world) : null;
-      const adaptive = offer ?? practice;
+    if (campaignLevel) {
       if (adaptive !== null) {
         makeButton(this, { x: buttonsX, y: buttonsTop + 126, width: 268, height: 44,
           label: offer !== null ? 'Prøv mestringsprøven' : 'Øv på et kjent speil', labelSize: 14, accent: COLORS.line,
           onClick: () => this.scene.start(SCENE.board, { mode: 'campaign', levelId: adaptive }) });
-        const checkpoint = offer === null ? null : s.modes.campaign.load(offer);
         if (checkpoint !== null) {
           const opensWorld = world < WORLD_COUNT && !isWorldUnlocked(world + 1, s.store.stars(), campaignProgress(s.store.data).access);
           const reward = opensWorld ? `Åpne verden ${world + 1}` : 'Få mestringsmerket';
           makeLabel(this, buttonsX, buttonsTop + 160, `${reward} · høyst ${checkpoint.target + 1} trekk`,
             { size: 11, color: COLORS.inkMuted, font: 'body' });
         }
-      } else if (this.outcome.worldJustUnlocked === null && !campaignProgress(s.store.data).access.masteredWorlds.includes(world)) {
-        const progress = masteryProgressCount(s.store.data, world);
-        if (progress !== null) makeLabel(this, buttonsX, buttonsTop + 126, `${Math.min(3, progress)}/3 sterke forsøk mot mestringsprøven`,
-          { size: 12, color: COLORS.inkMuted, font: 'body' });
-        const feedback = this.outcome.firstAttempt;
-        if (progress !== null && feedback !== undefined) {
-          const reason = makeLabel(this, buttonsX, buttonsTop + 147, attemptFeedbackText(feedback),
-            { size: 11, color: feedback.strong ? COLORS.success : COLORS.inkMuted, font: 'body' });
-          reason.setScale(Math.min(1, 268 / reason.width));
-        }
       }
+      // Fremdriften står på den mørke flaten under knappene, der ingenting i bakgrunnen forstyrrer den.
+      const progress: { text: string; color: number }[] = [];
+      if (glimtText !== null && glimtBelow) progress.push({ text: glimtText, color: COLORS.star });
+      if (adaptive === null && unlocked === null && oneStrongFromOffer(s.store.data, world)) {
+        progress.push({ text: 'Ett sterkt forsøk til åpner mestringsprøven', color: COLORS.inkMuted });
+        const feedback = this.outcome.firstAttempt;
+        if (feedback !== undefined) progress.push({ text: attemptFeedbackText(feedback), color: feedback.strong ? COLORS.success : COLORS.inkMuted });
+      }
+      progress.forEach(({ text, color }, i) => {
+        const y = progressY + i * 20;
+        if (hasRoom(y)) this.fit(makeLabel(this, buttonsX, y, text, { size: 12, color, font: 'body' }), 268);
+      });
     }
     const secondaryY = buttonsTop + 70;
     if (!isFree) {
@@ -231,18 +224,26 @@ export class ResultScene extends Phaser.Scene {
     });
   }
 
+  private glimtLine(): string {
+    const data = services(this).store.data;
+    const solved = Object.entries(data.stars).filter(([id, record]) => parseLevelId(id) !== null && record.stars > 0).length;
+    return speilglimtResultLine(solved, speilglimtBalance(data), this.outcome.assisted === true, this.outcome.previousStars === 0);
+  }
+
   private finaleSummary(stars: Readonly<Record<string, number>>): string {
     const earned = Object.entries(stars).reduce((sum, [id, n]) => parseLevelId(id) === null ? sum : sum + n, 0);
     return `★ ${earned} av ${WORLD_COUNT * LEVELS_PER_WORLD * 3} stjerner i alle ${WORLD_COUNT} verdener`;
   }
 
   /** Streaken leses som lagret: modusen har alt oppdatert den for dagens første løsning. */
-  private buildDailyStats(cx: number, y: number): void {
+  private dailyStats(): string {
     const daily = services(this).store.data.daily;
     const attempt = daily.attempts.filter((a) => a.puzzleId === this.levelId).length;
-    makeLabel(this, cx, y, `Tid ${mmss(this.timeMs)} · forsøk ${attempt} · rekke ${daily.streak}`, {
-      size: 16, color: COLORS.inkMuted, font: 'body',
-    }).setStroke(cssColor(COLORS.shadow), 4);
+    return `Tid ${mmss(this.timeMs)} · forsøk ${attempt} · rekke ${daily.streak}`;
+  }
+
+  private fit(label: Phaser.GameObjects.Text, width: number): Phaser.GameObjects.Text {
+    return label.setScale(Math.min(1, width / label.width));
   }
 
   private buildDailyButtons(cx: number, top: number, accent: number, landscape: boolean): void {
@@ -336,9 +337,9 @@ export class ResultScene extends Phaser.Scene {
     return trial === undefined ? `VERDEN ${world}  ·  NIVÅ ${parseLevelId(this.levelId)?.n ?? 1}` : `${trial.displayTitle.toUpperCase()}  ·  VERDEN ${world}`;
   }
 
-  private buildUnlockBanner(x: number, y: number, world: number): void {
-    const w = Math.min(contentWidth(this) - SPACE.xl, 320);
-    const height = 48;
+  private buildUnlockBanner(x: number, y: number, world: number, maxWidth: number): void {
+    const w = Math.min(maxWidth, 320);
+    const height = 38;
     const g = this.add.graphics();
     g.fillStyle(worldAccent(world), 1);
     g.fillRoundedRect(-w / 2, -height / 2, w, height, RADIUS.panel);
