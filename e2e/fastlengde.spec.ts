@@ -4,7 +4,7 @@ import { SAVE_KEY } from '../src/core/storage';
 import { solve } from '../src/core/solver';
 import { FAST_LENGDE_LEVELS, FastLengdeMode } from '../src/game/modes/fastlengde';
 import { dismissIntroIfVisible, hook, tap } from './helpers';
-import { openChallenges } from './menu-navigation';
+import { openChallenges, openFixedLength } from './menu-navigation';
 
 const mode = new FastLengdeMode();
 
@@ -101,7 +101,7 @@ test('prototypen åpnes fra Utfordringer', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('status')).toBeHidden();
   await openChallenges(page);
-  await page.mouse.click(195, 844 * 0.785 + 49);
+  await openFixedLength(page);
   await page.waitForFunction(() => window.__palintris?.levelId === 'fast-01');
 });
 
@@ -170,5 +170,64 @@ for (const [width, height] of [[375, 553], [360, 640], [390, 844], [844, 390]] a
     await tap(page, (await h.zones()).undo);
     await h.waitIdle();
     expect((await h.view()).movesUsed).toBe(used - 1);
+  });
+}
+
+for (const [width, height, id, roomy] of [[640, 480, 'fast-10', true], [600, 400, 'fast-10', true], [568, 320, 'fast-03', false], [390, 480, 'fast-10', false]] as const) {
+  test(`menyen holder seg unna brikker og hånd på lav flate ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, id);
+    const h = hook(page);
+    await tap(page, await h.slot(2));
+    await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
+    await page.screenshot({ path: `test-results/fast-lav-${width}.png` });
+    const { slots, tile } = await h.screenLayout();
+    // Uten ledig plass ved siden av eller under kan menyen ligge over brikkekanten, men aldri over symbolet.
+    const part = roomy ? tile / 2 : 0;
+    const buttons = (await h.menu()) ?? [];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const b of buttons) {
+      expect(b.y + 25).toBeLessThanOrEqual(height - 120);
+      for (const slot of slots) {
+        expect(Math.abs(b.x - slot.x) >= 39 + part || Math.abs(b.y - slot.y) >= 25 + part, `rute ${slot.index}`).toBe(true);
+      }
+    }
+  });
+}
+
+for (const [width, height, id] of [[390, 560, 'fast-05'], [360, 640, 'fast-05'], [480, 360, 'fast-03'], [568, 320, 'fast-03'], [667, 375, 'fast-03']] as const) {
+  test(`blindveibanneret kan leses på ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, id);
+    const h = hook(page);
+    for (let i = 0; i < 9 && !(await h.bannerVisible()); i++) {
+      await play(page, { type: 'mirror', from: id === 'fast-05' ? i % 2 : 0, to: id === 'fast-05' ? i % 2 + 3 : 3 });
+      await h.waitIdle();
+      await page.waitForTimeout(150);
+    }
+    const check = async (name: string): Promise<void> => {
+      await page.screenshot({ path: `test-results/fast-banner-${width}-${name}.png` });
+      const box = await page.evaluate(() => window.__palintris?.bannerBox());
+      if (box === null || box === undefined) throw new Error('mangler banner');
+      expect(box.scale).toBeGreaterThanOrEqual(0.55);
+      expect(box.textWidth).toBeLessThanOrEqual(box.width);
+    };
+    await check('vanlig');
+    await page.keyboard.press('h');
+    await page.waitForTimeout(100);
+    await check('hjelp');
+  });
+}
+
+for (const [width, height] of [[375, 553], [568, 320]] as const) {
+  test(`prøvene kan åpnes uten å treffe Tilbake på ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.getByRole('status')).toBeHidden();
+    await openChallenges(page);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/fast-valg-${width}.png` });
+    await openFixedLength(page);
+    await page.waitForFunction(() => window.__palintris?.levelId === 'fast-01');
   });
 }

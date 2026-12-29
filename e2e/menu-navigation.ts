@@ -32,8 +32,18 @@ export const openSticky = async (page: Page): Promise<void> => {
   const viewport = page.viewportSize();
   if (viewport === null) throw new Error('Viewport missing');
   await openChallenges(page);
-  await page.mouse.click(viewport.width / 2, viewport.height * (landscape(viewport.width, viewport.height) ? 0.74 : 0.785));
+  await clickTrial(page, -1);
 };
+
+/** Prøvene ligger side ved side: Sticky til venstre, fast lengde til høyre. */
+const clickTrial = async (page: Page, side: -1 | 1): Promise<void> => {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error('Viewport missing');
+  const wide = landscape(viewport.width, viewport.height);
+  await page.mouse.click(viewport.width / 2 + side * 85, viewport.height * (wide ? 0.74 : 0.785));
+};
+
+export const openFixedLength = async (page: Page): Promise<void> => clickTrial(page, 1);
 
 export const openSettings = async (page: Page): Promise<void> => {
   const viewport = page.viewportSize();

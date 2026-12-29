@@ -12,6 +12,8 @@ const PITCH = 84;
 const EDGE = 8;
 /** Plass menyen trenger når knappene står under hverandre ved siden av brettet. */
 export const STACK_SIZE = { width: BUTTON_W + 2 * EDGE, height: 2 * STACK_PITCH + BUTTON_H + EDGE } as const;
+/** Bredden til knapper på rad, med luft på begge sider. */
+export const menuWidth = (count: number): number => (count - 1) * PITCH + BUTTON_W + 2 * EDGE;
 const DIMMED = 0.65;
 const EMPTY_W = 170;
 

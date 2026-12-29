@@ -36,7 +36,7 @@ import { speilglimtHandLayout, speilglimtInstruction, type HandBox, type Speilgl
 import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
 import { Effects } from './effects';
 import { INTRO_COMPACT_BELOW, introHeight, IntroOverlay } from './IntroOverlay';
-import { BUTTON_H, SegmentMenu, STACK_SIZE } from './SegmentMenu';
+import { BUTTON_H, SegmentMenu, STACK_SIZE, menuWidth } from './SegmentMenu';
 import { services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
 import { TileView } from './TileView';
@@ -65,6 +65,7 @@ interface HudLines {
 
 const HUD_HEIGHT = 96;
 const HAND_HEIGHT = 120;
+const MIN_BANNER_SCALE = 0.55;
 const HUD_STRIPE = 4;
 const ZONE_HEIGHT = 56;
 const DASH = 8;
@@ -918,11 +919,11 @@ export class BoardScene extends Phaser.Scene {
     this.drawGaps(s);
     this.armedRing?.setVisible(s.name === 'wildArmed');
     if (s.name === 'menu') {
-      const fixed = this.fixedMenuAnchor();
-      const p = fixed ?? this.segmentAnchor(s.from, s.to);
       const options = segmentOptions(this.level.rules.allowedOps, s.to - s.from + 1);
+      const fixed = this.fixedMenuAnchor(options.length);
+      const p = fixed ?? this.segmentAnchor(s.from, s.to);
       const beside = fixed === null && p.y - BUTTON_H / 2 < HUD_HEIGHT && options.length > 0 ? this.besideBoard() : null;
-      this.menu.show(beside?.x ?? p.x, beside?.y ?? p.y, options, beside !== null, this.level.rules.segmentLength);
+      this.menu.show(beside?.x ?? p.x, beside?.y ?? p.y, options, beside !== null || fixed?.stacked === true, this.level.rules.segmentLength);
     } else {
       this.menu.hide();
     }
@@ -954,16 +955,22 @@ export class BoardScene extends Phaser.Scene {
   }
 
   /** Menyen skal ikke dekke brikkene man sammenligner: under brettet, eller til høyre i lavt liggende format. */
-  private fixedMenuAnchor(): { x: number; y: number } | null {
+  private fixedMenuAnchor(count: number): { x: number; y: number; stacked: boolean } | null {
     if (this.level.rules.segmentLength === undefined) return null;
     if (this.lowLandscape()) {
       const edges = this.tileEdges();
-      return { x: edges.right + 100, y: (edges.top + edges.bottom) / 2 };
+      const room = screenWidth(this) - edges.right;
+      if (room < STACK_SIZE.width) return null;
+      const stacked = room < menuWidth(count);
+      const x = edges.right + Math.max(room / 2, Math.min(100, room - menuWidth(stacked ? 1 : count) / 2));
+      return { x, y: (edges.top + edges.bottom) / 2, stacked };
     }
     // Intropanelet ligger rett under brettet og spiser trykk.
     if (this.intro !== null) return null;
     const edges = this.tileEdges();
-    return { x: (edges.left + edges.right) / 2, y: edges.bottom + 34 };
+    const y = edges.bottom + 34;
+    if (y + BUTTON_H / 2 > screenHeight(this) - HAND_HEIGHT) return null;
+    return { x: (edges.left + edges.right) / 2, y, stacked: false };
   }
 
   private syncDrag(s: GestureState): void {
@@ -1140,18 +1147,20 @@ export class BoardScene extends Phaser.Scene {
     const title = makeLabel(this, 0, -SPACE.md, needed === null ? deadEndTitle(this.view) : 'For få trekk igjen', { size: 20, color: COLORS.danger, bold: true });
     title.setScale(Math.min(1, (w - SPACE.xl) / title.width));
     const sub = makeLabel(this, 0, SPACE.lg, needed !== null ? `Trenger minst ${needed}, har ${this.view.budgetLeft}. Angre eller start på nytt` : this.modeKind !== 'expedition' ? 'Angre eller start på nytt' : this.lastLife() ? 'Dette var siste liv' : 'Ofre ett liv for å prøve rommet igjen', { size: 15, color: COLORS.inkMuted, font: 'body' });
+    sub.setScale(Math.min(1, (w - SPACE.xl) / sub.width));
     const x = contentLeft(this) + contentWidth(this) / 2;
     this.banner = this.add.container(x, HUD_HEIGHT + SPACE.xl + BANNER_H / 2, [g, title, sub]).setDepth(25);
     if (this.modeKind !== 'fastlengde') return;
     // Brettet skal kunne studeres før Angre: ved siden av i lavt liggende format, ellers i luften over.
     const edges = this.tileEdges();
-    if (this.lowLandscape()) {
-      const room = edges.left;
-      this.banner.setPosition(room / 2, (edges.top + edges.bottom) / 2).setScale(Math.min(1, (room - SPACE.lg) / w));
-    } else {
-      const room = edges.top - HUD_HEIGHT;
-      this.banner.setPosition(x, HUD_HEIGHT + room / 2).setScale(Math.min(1, (room - SPACE.sm) / BANNER_H));
-    }
+    const beside = this.lowLandscape();
+    const room = beside ? edges.left : edges.top - HUD_HEIGHT;
+    const scale = Math.min(1, beside ? (room - SPACE.lg) / w : (room - SPACE.sm) / BANNER_H);
+    // Er luften for trang, er et lesbart banner over brettet bedre enn et uleselig ved siden av.
+    if (scale < MIN_BANNER_SCALE) return;
+    if (beside) this.banner.setPosition(room / 2, (edges.top + edges.bottom) / 2);
+    else this.banner.setPosition(x, HUD_HEIGHT + room / 2);
+    this.banner.setScale(scale);
   }
 
   private lastLife(): boolean {
@@ -2040,6 +2049,11 @@ export class BoardScene extends Phaser.Scene {
       state: () => this.machine.state,
       clockMs: () => (this.modeKind === 'blitz' ? this.clock.remainingMs : Math.round(this.elapsedMs)),
       bannerVisible: () => this.banner !== null,
+      bannerBox: () => this.banner === null ? null : {
+        scale: this.banner.scaleX,
+        width: Math.min(contentWidth(this) - SPACE.xl, BANNER_W),
+        textWidth: Math.max(...this.banner.list.map((child) => child instanceof Phaser.GameObjects.Text ? child.displayWidth : 0)),
+      },
       introVisible: () => this.intro !== null,
       dismissIntro: () => this.dismissIntro(),
     };

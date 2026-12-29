@@ -96,7 +96,7 @@ for (const tool of ['mirror', 'rotate'] as const) for (const bag of ['AABBCC', '
   const dist = distances(bag, tool);
   const unique = new Map([...dist.keys()].map((s) => [canonical(s), s]));
   for (const target of [2, 3, 4, 5]) {
-    const rows = [...unique.keys()].filter((s) => dist.get(s) === target)
+    const rows = [...unique.values()].filter((s) => dist.get(s) === target)
       .map((s) => ({ s, greedy: greedy(s, tool, target), recipe: recipe(s, tool), ways: shortest(s, tool, dist), start: Math.floor(s.length / 2) - mismatches(s) }));
     rows.sort((a, b) => a.greedy - b.greedy || a.ways - b.ways);
     const hard = rows.filter((r) => r.greedy <= 0.1 && r.recipe > target);
