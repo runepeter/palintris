@@ -5,7 +5,9 @@ Moduser, kontroller og mappestruktur står i [README](README.md).
 
 ## Prod
 
-- Push til `main` publiserer rett til palintris.vercel.app. Alt går via branch og PR; merge krever eksplisitt ja fra eieren.
+- Push til `main` publiserer rett til palintris.vercel.app. Alt går via branch og PR; merge krever eksplisitt ja fra eieren og grønn CI.
+- Vercel venter ikke på CI, og `main` er ikke beskyttet på GitHub. Ingenting stopper en feilaktig push.
+- Eldre planer og logger i `docs/` gir egne fullmakter til push og publisering. De gjaldt bare den gangen.
 - Repoet er offentlig: ingen hemmeligheter eller private opplysninger i kode, dokumenter, commits eller PR-er.
 
 ## Kommandoer
@@ -39,6 +41,7 @@ Endringer i oppstart, lagring eller bygg krever også `e2e:release`; endringer i
 ## Tester
 
 - Test logikk i `src/core` og `src/game` med Vitest, uten mocking når det kan unngås. Feilrettinger starter med en test som feiler.
+  Bruk `fast-check` for egenskaper som skal gjelde alle brett.
 - E2E spiller med ekte inndata mot dev-serveren og leser tilstand via `e2e/helpers.ts`. Vent på tilstand, ikke på faste pauser.
 - Ikke kjør annen tung last samtidig med E2E; Phaser-testene er tidsfølsomme.
 - Produksjonstestene i Chromium bruker SwiftShader med vilje: GPU-banen kan henge når skjermen sover.
@@ -54,4 +57,6 @@ Norsk i spilltekst, dokumentasjon, kommentarer, testnavn og commits. Commits har
 - [Spillkritikk, desember 2026](docs/spillkritikk-2026-12-22.md): kjente svakheter i mekanikk og brett
 - [VR-plan](docs/quest-plan.md) og [test på brillene](docs/quest-test-og-utrulling.md)
 - [Lokal spillende modell](docs/sidecar.md)
+- [Første utgivelse](docs/release-v1.md) og [Speilekspedisjonen](docs/release-expedition.md): omfang og verifisering
+- [spillkritiker](.claude/agents/spillkritiker.md): agent som spiller og vurderer spillet. Bruk den før større designvalg og etter endringer i mekanikk, brett eller progresjon.
 - `docs/superpowers/`: tidligere spesifikasjoner og planer. Historikk, ikke fasit; koden gjelder.
