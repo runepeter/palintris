@@ -51,8 +51,9 @@ describe('outsideInMoves', () => {
 });
 
 describe('kvalitetskrav i makeLevel', () => {
-  const recipe: Recipe = { id: 't', lengthRange: [7, 8], alphabet: 4, allowedOps: ['mirror'], segmentLength: 4, movesRange: [3, 3], slack: 4,
+  const free: Recipe = { id: 't', lengthRange: [7, 8], alphabet: 4, allowedOps: ['mirror'], movesRange: [3, 3], slack: 4,
     hand: NO_HAND, lockedRange: [0, 0], scrambleRange: [3, 7], solverStates: 50_000 };
+  const recipe: Recipe = { ...free, segmentLength: 4 };
   const options = { id: 't-01', contentVersion: 1, attempts: 2000, requireExact: true };
 
   it('avviser et mønster som er brukt før', () => {
@@ -67,7 +68,7 @@ describe('kvalitetskrav i makeLevel', () => {
   });
 
   it('avviser brett som ikke trenger verktøyet', () => {
-    const level = makeLevel({ ...recipe, allowedOps: ['swap', 'mirror'], needs: ['mirror'] }, options)!;
+    const level = makeLevel({ ...free, allowedOps: ['swap', 'mirror'], movesRange: [2, 3], needs: ['mirror'] }, options)!;
     const withoutTool = solve({ rules: makeRules(['swap']), tiles: level.tiles, hand: level.hand, maxMoves: level.target, limits: { states: 50_000 } });
     expect(withoutTool.status).toBe('unreachableWithinBudget');
   });

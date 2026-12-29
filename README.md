@@ -88,8 +88,15 @@ Filen genereres fra oppskriftene i `src/content/recipes.ts` via:
 npm run build:campaign
 ```
 
-En ny `contentVersion` bumpes i `recipes.ts` når nivåformatet eller genereringen
-endres, slik at gamle lagrede fremskritt ikke blandes med nytt innhold.
+Byggeskriptet avviser brett som:
+
+- har samme mønster som et tidligere brett, også med andre farger eller speilvendt
+- når målet uten verdenens verktøy: Roter eller Speil fra verden 2, låsene i verden 4, joker eller Fjern i verden 5 og 6
+- når målet når spilleren bare parer brikkene utenfra og inn (fra verden 2, ikke introbrettene)
+
+Når kampanjebrettene endres, økes `CAMPAIGN_VERSION` i `recipes.ts`, og de gamle målene legges i
+`src/content/legacyTargets.ts`. Nivå-ID-ene er de samme, så stjerner, åpne verdener og sterke forsøk følger
+med spilleren. `CONTENT_VERSION` gjelder brettene som genereres mens man spiller, og er uavhengig av kampanjen.
 
 ## Deploy
 
