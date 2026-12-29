@@ -118,3 +118,16 @@ describe('introbrett', () => {
     }
   });
 });
+
+describe('intro når brettet har fast lengde', () => {
+  it('bytter ut teksten på Roter- og Speil-nivåene, med egen id', () => {
+    expect(introFor('w2-01', makeRules(['rotate'], 3))).toMatchObject({ id: 'w2-01-fast', mechanic: 'rotate', title: 'Roter nøyaktig tre' });
+    expect(introFor('w3-01', makeRules(['mirror'], 5))).toMatchObject({ id: 'w3-01-fast', mechanic: 'mirror', title: 'Speil nøyaktig fem' });
+  });
+
+  it('lar resten stå, også på brett med fast lengde', () => {
+    expect(introFor('w2-01', makeRules(['swap', 'rotate']))?.id).toBe('w2-01');
+    expect(introFor('w4-01', makeRules(['mirror'], 4))?.id).toBe('w4-01');
+    expect(introFor('w2-02', makeRules(['rotate'], 3))).toBeNull();
+  });
+});

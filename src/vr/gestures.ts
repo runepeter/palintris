@@ -1,6 +1,6 @@
 import type { MoveCommand } from '../core/commands';
 import type { OpName } from '../core/rules';
-import type { SegmentAction } from '../game/gestures';
+import { fixedWindow, type SegmentAction } from '../game/gestures';
 import { segmentOptions } from '../game/operations';
 import { slotAt, type ArcPoint } from './arc';
 
@@ -19,6 +19,8 @@ export type Preview =
 export interface GestureEnv {
   count(): number;
   allowed(): ReadonlySet<OpName>;
+  /** Fast utsnittslengde. Da legges utsnittet midt mellom grepene, uansett hvor langt fra hverandre de er. */
+  segmentLength?(): number | undefined;
 }
 
 interface Grip {
@@ -122,6 +124,11 @@ export class BoardGestures {
   }
 
   private tap(slot: number): MoveCommand | null {
+    const length = this.env.segmentLength?.();
+    if (length !== undefined) {
+      this.selection = fixedWindow(slot, this.env.count(), length);
+      return null;
+    }
     const anchor = this.selection;
     this.selection = null;
     if (anchor === null || anchor.from !== anchor.to) {
@@ -146,7 +153,10 @@ export class BoardGestures {
 
   private heldSpan(): Span | null {
     const ends = this.ends();
-    return ends === null ? null : { from: ends[0].slot, to: ends[1].slot };
+    if (ends === null) return null;
+    const [from, to] = [ends[0].slot, ends[1].slot];
+    const length = this.env.segmentLength?.();
+    return length === undefined ? { from, to } : fixedWindow(Math.floor((from + to) / 2), this.env.count(), length);
   }
 
   private twoHandAction(): SegmentAction | null {

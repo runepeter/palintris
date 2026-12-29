@@ -72,18 +72,90 @@ describe('ramme med fast lengde', () => {
   });
 });
 
+describe('ramme sammen med lås og hånd', () => {
+  const hand = (over: Partial<GestureEnv> = {}): GestureMachine => new GestureMachine({ ...env(8, 4), hasWild: () => true, canRemove: () => true, ...over });
+  const at = (type: PointerEvt['type'], target: Target, x: number, y: number): PointerEvt => ({ type, target, x, y, t: 0 });
+  const REMOVE: Target = { kind: 'hand', item: 'remove' };
+  const NONE: Target = { kind: 'none' };
+
+  it('et trykk på en låst brikke forklarer låsen i stedet for å vise en ramme som aldri er lovlig', () => {
+    const m = hand({ isLocked: (i) => i === 3 });
+    expect(m.handle(ev('down', tile(3)))).toEqual([{ type: 'hint', reason: 'locked' }]);
+    expect(m.state.name).toBe('idle');
+  });
+
+  it('drar brikken ut av rekken og ned i Fjern', () => {
+    const m = hand();
+    m.handle(at('down', tile(5), 100, 100));
+    m.handle(at('move', NONE, 100, 160));
+    expect(m.state).toEqual({ name: 'dragTile', index: 5, x: 100, y: 160 });
+    m.handle(at('move', REMOVE, 120, 300));
+    expect(m.handle(at('up', REMOVE, 120, 300))).toEqual([{ type: 'remove', index: 5 }]);
+    expect(m.state.name).toBe('idle');
+  });
+
+  it('mellomrommet mellom to brikker løfter ikke brikken', () => {
+    const m = hand();
+    m.handle(at('down', tile(0), 0, 0));
+    m.handle(at('move', NONE, 40, 0));
+    expect(m.state).toEqual({ name: 'segment', anchor: 0, end: 3 });
+    m.handle(at('move', tile(4), 80, 0));
+    m.handle(at('move', NONE, 120, 0));
+    expect(m.state).toEqual({ name: 'segment', anchor: 3, end: 6 });
+  });
+
+  it('en løftet brikke blir til ramme igjen over brettet, aldri et nabobytte', () => {
+    const m = hand();
+    m.handle(at('down', tile(2), 0, 0));
+    m.handle(at('move', NONE, 0, 90));
+    expect(m.handle(at('up', tile(3), 60, 0))).toEqual([]);
+    expect(m.state).toEqual({ name: 'menu', from: 2, to: 5 });
+  });
+
+  it('uten Fjern hører hele draget til rammen', () => {
+    const m = hand({ canRemove: () => false });
+    m.handle(at('down', tile(5), 100, 100));
+    m.handle(at('move', NONE, 100, 400));
+    expect(m.state.name).toBe('segment');
+  });
+
+  it('jokeren kan dras eller trykkes inn, også rett etter en ramme', () => {
+    const m = hand();
+    const wild: Target = { kind: 'hand', item: 'wild' };
+    m.handle(ev('down', tile(1)));
+    m.handle(ev('up', tile(1)));
+    m.handle(ev('down', wild));
+    m.handle(ev('move', { kind: 'gap', at: 8 }));
+    expect(m.handle(ev('up', { kind: 'gap', at: 8 }))).toEqual([{ type: 'insertWild', at: 8 }]);
+    m.handle(ev('down', wild));
+    m.handle(ev('up', wild));
+    expect(m.state.name).toBe('wildArmed');
+    expect(m.handle(ev('down', { kind: 'gap', at: 0 }))).toEqual([{ type: 'insertWild', at: 0 }]);
+    expect(hand({ hasWild: () => false }).handle(ev('down', wild))).toEqual([{ type: 'hint', reason: 'handEmpty' }]);
+  });
+
+  it('Shift og pil når hver brikke med J og X uten å flytte rammen', () => {
+    const k = new KeyboardController({ ...env(6, 4), hasWild: () => true, canRemove: () => true });
+    k.handle({ code: 'ArrowRight', shift: false });
+    for (let i = 0; i < 9; i++) k.handle({ code: 'ArrowRight', shift: true });
+    expect(k.state).toEqual({ cursor: 5, selected: null, segment: { anchor: 0, end: 3 } });
+    expect(k.handle({ code: 'KeyX', shift: false })).toEqual([{ type: 'remove', index: 5 }]);
+    expect(k.handle({ code: 'KeyJ', shift: false })).toEqual([{ type: 'insertWild', at: 5 }]);
+  });
+});
+
 describe('prøvebrettene', () => {
   const mode = new FastLengdeMode();
 
-  it('har ti ulike brett med ett verktøy hver og stigende mål per verktøy', () => {
+  it('har ulike brett med ett flytteverktøy hver, og stigende mål per verktøy på de ti første', () => {
     const canon = (s: string): string => {
       const code = (t: string): string => [...t].map((c) => t.indexOf(c)).join(',');
       return [code(s), code([...s].reverse().join(''))].sort().join('|');
     };
-    expect(FAST_LENGDE_LEVELS).toHaveLength(10);
-    expect(new Set(FAST_LENGDE_LEVELS.map((l) => canon(l.symbols))).size).toBe(10);
+    const plain = FAST_LENGDE_LEVELS.slice(0, 10);
+    expect(new Set(FAST_LENGDE_LEVELS.map((l) => canon(l.symbols))).size).toBe(FAST_LENGDE_LEVELS.length);
     for (const tool of ['mirror', 'rotate'] as const) {
-      const targets = FAST_LENGDE_LEVELS.filter((l) => l.tool === tool).map((l) => l.target);
+      const targets = plain.filter((l) => l.tool === tool).map((l) => l.target);
       expect(targets).toEqual([...targets].sort());
       expect(targets).toHaveLength(5);
     }
@@ -92,7 +164,7 @@ describe('prøvebrettene', () => {
   it.each(FAST_LENGDE_LEVELS.map((l) => l.id))('%s har ekte minimum som mål og kan løses innenfor budsjettet', (id) => {
     const level = mode.load(id);
     if (level === null) throw new Error(id);
-    expect(level.rules.allowedOps.size).toBe(1);
+    expect([...level.rules.allowedOps].filter((op) => op === 'swap' || op === 'rotate' || op === 'mirror')).toHaveLength(1);
     const moves: MoveCommand[] = [];
     let board = createBoard(level.tiles, level.hand);
     while (!isPalindrome(board.tiles)) {
@@ -114,7 +186,7 @@ describe('prøvebrettene', () => {
 
   it('går videre til neste brett og stopper etter det siste', () => {
     expect(mode.onSolved('fast-01', 2)).toMatchObject({ stars: 3, nextLevelId: 'fast-02', nextUnlocked: true });
-    expect(mode.onSolved('fast-10', 9)).toMatchObject({ nextLevelId: null, nextUnlocked: false });
+    expect(mode.onSolved('fast-13', 9)).toMatchObject({ nextLevelId: null, nextUnlocked: false });
     expect(mode.load('')?.id).toBe('fast-01');
     expect(mode.load('ukjent')).toBeNull();
   });
