@@ -13,6 +13,8 @@ export interface GenerateSpec {
   readonly length: number;
   readonly alphabet: number;
   readonly allowedOps: readonly OpName[];
+  /** Fast lengde på Roter eller Speil. Utelatt betyr fritt utsnitt. */
+  readonly segmentLength?: number;
   readonly hand: Hand;
   readonly lockedCount: number;
   readonly scrambleSteps: number;
@@ -72,6 +74,7 @@ const permPredecessor = (
   rng: Rng
 ): Predecessor | null => {
   const n = cur.tiles.length;
+  const fixed = permRules.segmentLength;
   if (permOps.length === 0) return null;
   for (let attempt = 0; attempt < 20; attempt++) {
     const op = pick(rng, permOps);
@@ -82,15 +85,17 @@ const permPredecessor = (
       forward = { type: 'swap', a, b: a + 1 };
       backward = forward;
     } else if (op === 'rotate') {
-      const from = randInt(rng, 0, n - 2);
-      const to = randInt(rng, from + 1, n - 1);
+      if (fixed !== undefined && n < fixed) continue;
+      const from = randInt(rng, 0, n - (fixed ?? 2));
+      const to = fixed === undefined ? randInt(rng, from + 1, n - 1) : from + fixed - 1;
       const dir = pick(rng, ['left', 'right'] as const);
       forward = { type: 'rotate', from, to, dir };
       backward = { type: 'rotate', from, to, dir: dir === 'left' ? 'right' : 'left' };
     } else {
       if (n < 3) return null;
-      const from = randInt(rng, 0, n - 3);
-      const to = randInt(rng, from + 2, n - 1);
+      if (fixed !== undefined && n < fixed) continue;
+      const from = randInt(rng, 0, n - (fixed ?? 3));
+      const to = fixed === undefined ? randInt(rng, from + 2, n - 1) : from + fixed - 1;
       forward = { type: 'mirror', from, to };
       backward = forward;
     }
@@ -139,9 +144,9 @@ export const validateSolution = (rules: Rules, c: Candidate): boolean => {
  */
 export const generateCandidate = (spec: GenerateSpec, rng: Rng): Candidate | null => {
   assertAlphabet(spec);
-  const rules = makeRules(spec.allowedOps);
+  const rules = makeRules(spec.allowedOps, spec.segmentLength);
   const permOps = spec.allowedOps.filter(isPermOp);
-  const permRules = makeRules(permOps);
+  const permRules = makeRules(permOps, spec.segmentLength);
   if (spec.length - spec.hand.wild < rules.minLength) return null;
   if (spec.length + spec.hand.remove > rules.maxLength) return null;
   if (spec.hand.wild + spec.lockedCount > spec.length) return null;
