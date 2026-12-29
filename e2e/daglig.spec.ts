@@ -67,6 +67,9 @@ for (const [width, height] of [[360, 640], [390, 844], [844, 390], [1440, 900]] 
     await page.setViewportSize({ width, height });
     // Søndag: største brett og lengste mål.
     await page.clock.setFixedTime(new Date('2027-01-03T12:00:00Z'));
+    const done = { puzzleId: 'daily-2027-01-03-v2', attempt: 1, moves: 12, timeMs: 754_000, target: 5, completedAt: '2027-01-03T10:00:00.000Z' };
+    await page.addInitScript(({ key, value }) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); },
+      { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), daily: { attempts: [done], streak: 1 } }) });
     await openDaily(page, width, height);
     await page.screenshot({ path: `test-results/daglig-${width}-forside.png` });
     await open(page);
