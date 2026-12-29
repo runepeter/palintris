@@ -13,6 +13,8 @@ export interface Recipe {
   readonly lengthRange: readonly [number, number];
   readonly alphabet: number;
   readonly allowedOps: readonly OpName[];
+  /** Fast lengde på Roter eller Speil, for eksempel «Speil 4». Utelatt betyr fritt utsnitt. Se makeRules. */
+  readonly segmentLength?: number;
   readonly movesRange: readonly [number, number];
   readonly slack: number;
   readonly hand: Hand;
@@ -29,6 +31,8 @@ export interface Level {
   readonly tiles: readonly Tile[];
   readonly hand: Hand;
   readonly allowedOps: readonly OpName[];
+  /** Fast lengde på Roter eller Speil, for eksempel «Speil 4». Utelatt betyr fritt utsnitt. Se makeRules. */
+  readonly segmentLength?: number;
   readonly target: number;
   readonly targetExact: boolean;
   readonly budget: number;
@@ -50,7 +54,7 @@ export interface MakeLevelOptions {
 export const levelSeed = (contentVersion: number, id: string): number =>
   hashString(`${contentVersion}:${id}`);
 
-export const rulesFor = (level: Pick<Level, 'allowedOps'>): Rules => makeRules(level.allowedOps);
+export const rulesFor = (level: Pick<Level, 'allowedOps' | 'segmentLength'>): Rules => makeRules(level.allowedOps, level.segmentLength);
 
 const passesIntro = (
   introOf: IntroOf,
@@ -63,7 +67,7 @@ const passesIntro = (
     if (!targetExact || !c.tiles.some((t) => t.locked)) return false;
     const unlocked = c.tiles.map((t) => ({ ...t, locked: false }));
     const res = solve({
-      rules: makeRules(recipe.allowedOps),
+      rules: rulesFor(recipe),
       tiles: unlocked,
       hand: c.hand,
       maxMoves: target - 1,
@@ -75,7 +79,7 @@ const passesIntro = (
   // ikke oppfyllbart: swap alene når enhver permutasjon på korte brett innen mål + slakk.
   const without = recipe.allowedOps.filter((op) => op !== introOf);
   const res = solve({
-    rules: makeRules(without),
+    rules: makeRules(without, recipe.segmentLength),
     tiles: c.tiles,
     hand: c.hand,
     maxMoves: target,
@@ -94,7 +98,7 @@ const passesIntro = (
 export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null => {
   const seed = levelSeed(opts.contentVersion, opts.id);
   const previous = new Set(opts.previousKeys ?? []);
-  const rules = makeRules(recipe.allowedOps);
+  const rules = rulesFor(recipe);
   const [minMoves, maxMoves] = recipe.movesRange;
   const attempts = opts.attempts ?? 60;
 
@@ -104,6 +108,7 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
       length: randInt(rng, recipe.lengthRange[0], recipe.lengthRange[1]),
       alphabet: recipe.alphabet,
       allowedOps: recipe.allowedOps,
+      ...(recipe.segmentLength === undefined ? {} : { segmentLength: recipe.segmentLength }),
       hand: recipe.hand,
       lockedCount: randInt(rng, recipe.lockedRange[0], recipe.lockedRange[1]),
       scrambleSteps: randInt(rng, recipe.scrambleRange[0], recipe.scrambleRange[1]),
@@ -138,6 +143,7 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
       tiles: c.tiles,
       hand: c.hand,
       allowedOps: recipe.allowedOps,
+      ...(recipe.segmentLength === undefined ? {} : { segmentLength: recipe.segmentLength }),
       target,
       targetExact,
       budget,
