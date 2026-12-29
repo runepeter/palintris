@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { MoveCommand } from '../src/core/commands';
-import { SAVE_KEY } from '../src/core/storage';
 import { solve } from '../src/core/solver';
+import { defaultSave, SAVE_KEY } from '../src/core/storage';
+import { tilesFromString } from '../src/core/tiles';
 import { FAST_LENGDE_LEVELS, FastLengdeMode } from '../src/game/modes/fastlengde';
 import { dismissIntroIfVisible, hook, tap } from './helpers';
 import { openChallenges, openFixedLength } from './menu-navigation';
@@ -15,20 +17,36 @@ const open = async (page: Page, id: string): Promise<void> => {
   await hook(page).waitIdle();
 };
 
-const nextMove = async (page: Page, id: string): Promise<Extract<MoveCommand, { type: 'mirror' | 'rotate' }>> => {
+const nextMove = async (page: Page, id: string): Promise<Exclude<MoveCommand, { type: 'swap' }>> => {
   const level = mode.load(id);
   if (level === null) throw new Error(id);
   const { tiles, hand, budgetLeft } = await hook(page).view();
   const res = solve({ rules: level.rules, tiles, hand, maxMoves: budgetLeft, limits: { states: 50_000 }, includeFirstMove: true });
-  if (res.status !== 'solved' || (res.firstMove?.type !== 'mirror' && res.firstMove?.type !== 'rotate')) throw new Error(`${id}: ${res.status}`);
+  if (res.status !== 'solved' || res.firstMove === undefined || res.firstMove.type === 'swap') throw new Error(`${id}: ${res.status}`);
   return res.firstMove;
 };
 
 /** Brikken som gir akkurat dette utsnittet når rammen legges rundt den. */
 const handle = (from: number, to: number): number => from + Math.floor((to - from) / 2);
 
-const play = async (page: Page, move: Extract<MoveCommand, { type: 'mirror' | 'rotate' }>): Promise<void> => {
+const dragTo = async (page: Page, from: { x: number; y: number }, to: { x: number; y: number }): Promise<void> => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+};
+
+const play = async (page: Page, move: Exclude<MoveCommand, { type: 'swap' }>): Promise<void> => {
   const h = hook(page);
+  if (move.type === 'remove') {
+    const index = (await h.view()).tiles.findIndex((t) => t.id === move.tileId);
+    return dragTo(page, await h.slot(index), (await h.zones()).remove);
+  }
+  if (move.type === 'insertWild') {
+    const gap = (await h.screenLayout()).gaps.find((g) => g.at === move.at);
+    if (gap === undefined) throw new Error(`mangler mellomrom ${move.at}`);
+    return dragTo(page, (await h.zones()).wild, gap);
+  }
   await tap(page, await h.slot(handle(move.from, move.to)));
   await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
   const action = move.type === 'mirror' ? 'mirror' : move.dir === 'left' ? 'rotateLeft' : 'rotateRight';
@@ -84,6 +102,7 @@ test('tastaturet løser første brett, og ingenting lagres', async ({ page }) =>
   let from: number | null = null;
   for (let i = 0; i < 2; i++) {
     const move = await nextMove(page, 'fast-01');
+    if (move.type !== 'mirror') throw new Error(move.type);
     if (from === null) { await page.keyboard.press('ArrowRight'); from = 0; }
     while (from !== move.from) {
       const step = move.from > from ? 1 : -1;
@@ -95,6 +114,52 @@ test('tastaturet løser første brett, og ingenting lagres', async ({ page }) =>
   }
   await page.waitForFunction(() => window.__palintris === undefined || window.__palintris.view().solved);
   expect(await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)).toBe(before);
+});
+
+test('et utsnitt med lås avvises med forklaring og koster ingen trekk', async ({ page }) => {
+  await open(page, 'fast-11');
+  const h = hook(page);
+  await tap(page, await h.slot(6));
+  expect((await h.state()).name).toBe('idle');
+  await play(page, { type: 'mirror', from: 4, to: 7 });
+  await h.waitIdle();
+  expect((await h.view()).movesUsed).toBe(0);
+  await play(page, { type: 'mirror', from: 2, to: 5 });
+  await h.waitIdle();
+  expect((await h.view()).movesUsed).toBe(1);
+});
+
+test('Fjern tar brikken fingeren grep, ikke rammens første', async ({ page }) => {
+  await open(page, 'fast-12');
+  const h = hook(page);
+  const before = (await h.view()).tiles.map((t) => t.id);
+  await play(page, { type: 'remove', tileId: before[7] ?? -1 });
+  await h.waitIdle();
+  expect((await h.view()).tiles.map((t) => t.id)).toEqual(before.slice(0, 7));
+});
+
+test('kampanjen lærer bort rammen også for den som kan fritt utsnitt, og bare én gang', async ({ page }) => {
+  // Testen gir w2-01 og w2-02 et brett med fast lengde, uavhengig av hva kampanjen inneholder.
+  const data = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: { id: string }[] };
+  const levels = data.levels.map((level) => level.id !== 'w2-01' && level.id !== 'w2-02' ? level
+    : { ...level, tiles: tilesFromString('FABCABF'), allowedOps: ['rotate'], segmentLength: 3, target: 2, budget: 6 });
+  await page.route('**/campaign.v1.json*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ ...data, levels })}` }));
+  await page.addInitScript(({ key, value }) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); },
+    { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), introsSeen: ['w1-01', 'w2-01'] }) });
+  const openLevel = async (id: string): Promise<void> => {
+    await page.goto(`/?level=${id}`);
+    await page.waitForFunction((level) => window.__palintris?.levelId === level, id);
+  };
+  await openLevel('w2-01');
+  expect(await hook(page).introVisible()).toBe(true);
+  await page.screenshot({ path: 'test-results/fast-kampanje-intro.png' });
+  await play(page, { type: 'rotate', from: 1, to: 3, dir: 'left' });
+  await page.waitForFunction(() => window.__palintris?.introVisible() === false);
+  await hook(page).waitIdle();
+  expect((await hook(page).view()).movesUsed).toBe(1);
+  await openLevel('w2-02');
+  expect(await hook(page).introVisible()).toBe(false);
 });
 
 test('prototypen åpnes fra Utfordringer', async ({ page }) => {
@@ -113,14 +178,14 @@ for (const [width, height] of [[360, 640], [390, 844], [844, 390]] as const) {
     await page.waitForFunction(() => window.__palintris?.levelId === 'fast-01');
     await page.waitForTimeout(400);
     await shot('intro');
-    for (const id of ['fast-05', 'fast-10']) {
+    for (const id of ['fast-05', 'fast-10', 'fast-11', 'fast-12', 'fast-13']) {
       await open(page, id);
       const h = hook(page);
       await tap(page, await h.slot(2));
       await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
       await shot(id);
       const buttons = await h.menu();
-      expect(buttons?.length).toBe(id === 'fast-05' ? 1 : 2);
+      expect(buttons?.length).toBe(mode.load(id)?.rules.allowedOps.has('mirror') === true ? 1 : 2);
       for (const b of buttons ?? []) {
         expect(b.x).toBeGreaterThan(39);
         expect(b.x).toBeLessThan(width - 39);
@@ -144,7 +209,7 @@ test('et trekk uten virkning er gratis', async ({ page }) => {
 for (const [width, height] of [[375, 553], [360, 640], [390, 844], [844, 390]] as const) {
   test(`menyen dekker ingen brikker, og blindvei kan angres på ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const id of ['fast-05', 'fast-10']) {
+    for (const id of ['fast-05', 'fast-10', 'fast-11', 'fast-12', 'fast-13']) {
       await open(page, id);
       const h = hook(page);
       for (const i of [0, 3, 7]) {

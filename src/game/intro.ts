@@ -57,7 +57,7 @@ export const fixedIntro = (id: string, rules: Pick<Rules, 'allowedOps' | 'segmen
     id,
     mechanic: fixed.tool,
     title: `${mirror ? 'Speil' : 'Roter'} nøyaktig ${NUMBER_WORDS[fixed.length] ?? fixed.length}`,
-    text: `Like brikker skal stå rett overfor hverandre.\nTrykk på brettet og dra rammen. Velg ${choice}.`,
+    text: `Like brikker skal stå rett overfor hverandre.\nTrykk, dra rammen og velg ${choice}.`,
     compactText: `Like brikker overfor hverandre. Dra, velg ${choice}.`,
     gesture: 'drag',
   };

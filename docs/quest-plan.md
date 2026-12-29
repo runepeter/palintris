@@ -57,7 +57,7 @@ Spilleren sitter midt foran en bue av edelstener utenfor armlengdes avstand. Mid
 - **Verdenen:** spilleren står på en steinplattform i en sjø, midt i en åpen ruinhall med portalen foran (`src/vr/world/`). Alt er prosedyrisk; bare bildet inne i portalen kommer fra webspillets bakgrunn. «Sentrer» flytter verdenen med bordet, men gulvet blir på y = 0. Ved seier brer lyset seg ut fra portalen og nordlyset tennes.
 - **Fargeblindhet:** hver stein har farge, form og bokstav, alltid på.
 - **Redusert bevegelse** følger `prefers-reduced-motion`. VR-klienten får eget domene og kan ikke lese webspillets innstilling.
-- **Ingen låsing til dagens verktøyregler:** VR-laget sender bare kommandoer og viser svaret fra kjernen. Kommer fast lengde, må gestlaget utvides: prototypen flytter en ramme i stedet for å velge to ender.
+- **Ingen låsing til dagens verktøyregler:** VR-laget sender bare kommandoer og viser svaret fra kjernen. Med fast lengde legger gestlaget utsnittet midt mellom grepene, og ett trykk velger utsnittet rundt steinen.
 
 Kravene til butikk, testkanaler og konto står med kilder i [test- og utrullingsoppskriften](quest-test-og-utrulling.md).
 
