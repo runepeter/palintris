@@ -49,6 +49,9 @@ export interface GestureEnv {
   segmentLength?(): number | undefined;
 }
 
+/** Så langt må fingeren ha forlatt siste brikke før et drag av rammen blir et drag av brikken. Mer enn et mellomrom. */
+const OFF_BOARD = 48;
+
 const IDLE: GestureState = { name: 'idle' };
 const hint = (reason: HintReason): Intent => ({ type: 'hint', reason });
 const adjacent = (a: number, b: number): boolean => Math.abs(a - b) === 1;
@@ -65,6 +68,8 @@ export const fixedWindow = (index: number, count: number, length: number): { fro
  */
 export class GestureMachine {
   state: GestureState = IDLE;
+  /** Med fast lengde: brikken fingeren grep, og siste punkt den var over en brikke. */
+  private grip: { readonly index: number; readonly x: number; readonly y: number } | null = null;
 
   constructor(private readonly env: GestureEnv) {}
 
@@ -114,16 +119,48 @@ export class GestureMachine {
   private fromFixed(evt: PointerEvt, length: number): Intent[] {
     const s = this.state;
     const t = evt.target;
-    if (evt.type === 'down' && s.name === 'menu' && t.kind === 'menu') {
+    if (s.name === 'dragWild') return this.fromDragWild(evt);
+    if (s.name === 'wildArmed') return this.fromWildArmed(evt);
+    if (evt.type === 'down') {
+      if (s.name === 'menu' && t.kind === 'menu') {
+        this.state = IDLE;
+        return [{ type: 'segment', from: s.from, to: s.to, action: t.action }];
+      }
       this.state = IDLE;
-      return [{ type: 'segment', from: s.from, to: s.to, action: t.action }];
+      if (t.kind === 'hand') return this.fromIdle(evt);
+      if (t.kind !== 'tile') return [];
+      // Alle utsnitt rundt en låst brikke har låsen i seg.
+      if (this.env.isLocked(t.index)) return [hint('locked')];
+      this.grip = { index: t.index, x: evt.x, y: evt.y };
+      this.frameAt(t.index, length);
+      return [];
     }
-    if (t.kind === 'tile' && (evt.type === 'down' || (evt.type === 'move' && s.name === 'segment'))) {
-      const { from, to } = fixedWindow(t.index, this.env.count(), length);
-      this.state = { name: 'segment', anchor: from, end: to };
-    } else if (evt.type === 'down') this.state = IDLE;
-    else if (evt.type === 'up' && s.name === 'segment') this.state = { name: 'menu', from: s.anchor, to: s.end };
-    return [];
+    if (s.name === 'segment') {
+      if (evt.type === 'up') this.state = { name: 'menu', from: s.anchor, to: s.end };
+      else if (t.kind === 'tile') this.frameAt(t.index, length, evt);
+      else if (this.liftsTile(evt)) this.state = { name: 'dragTile', index: this.grip?.index ?? s.anchor, x: evt.x, y: evt.y };
+      return [];
+    }
+    if (s.name !== 'dragTile') return [];
+    // Tilbake på brettet er det rammen som gjelder igjen; der har et brikkedrag ingen mening uten Bytt.
+    if (t.kind === 'tile') {
+      this.frameAt(t.index, length, evt);
+      if (evt.type === 'up') this.state = { name: 'menu', ...fixedWindow(t.index, this.env.count(), length) };
+      return [];
+    }
+    return this.fromDragTile(evt, s);
+  }
+
+  private frameAt(index: number, length: number, at?: { readonly x: number; readonly y: number }): void {
+    const { from, to } = fixedWindow(index, this.env.count(), length);
+    this.state = { name: 'segment', anchor: from, end: to };
+    if (at !== undefined && this.grip !== null) this.grip = { ...this.grip, x: at.x, y: at.y };
+  }
+
+  /** Med Fjern i hånden kan en brikke dras ut av rekken. Ellers er hele draget rammens. */
+  private liftsTile(evt: PointerEvt): boolean {
+    if (this.grip === null || !this.env.canRemove()) return false;
+    return evt.target.kind === 'hand' || Math.hypot(evt.x - this.grip.x, evt.y - this.grip.y) > OFF_BOARD;
   }
 
   private segmentHasLocked(from: number, to: number): boolean {

@@ -72,7 +72,7 @@ const start = async (): Promise<void> => {
 
   const worker = new Worker(new URL('../core/solver.worker.ts', import.meta.url), { type: 'module' });
   const game = new QuestGame(createSolverPort(worker));
-  const gestures = new BoardGestures({ count: () => game.view.tiles.length, allowed: () => game.level.rules.allowedOps });
+  const gestures = new BoardGestures({ count: () => game.view.tiles.length, allowed: () => game.level.rules.allowedOps, segmentLength: () => game.level.rules.segmentLength });
   const near = new Map<HandId, boolean>();
   const raycaster = new Raycaster();
   let recenter = false;
