@@ -11,6 +11,7 @@ import { campaignProgress, markIntroSeen, setDailyProgress } from '../core/stora
 import { makeTile, WILD_SYMBOL } from '../core/tiles';
 import { BLITZ, BlitzClock, blitzBonusMs } from '../game/blitz';
 import { mmss } from '../game/daily';
+import { dailyRuleIntro, ruleName, type FixedRule } from '../game/fixedRule';
 import { ActivePlayClock } from '../game/mastery';
 import { blitzUrgency, deadEndTitle, harmonyProgress, moveFeedback } from '../game/feedback';
 import type { GestureState, HintReason, Intent, Target } from '../game/gestures';
@@ -1292,10 +1293,19 @@ export class BoardScene extends Phaser.Scene {
     if (this.modeKind !== 'daily' && this.modeKind !== 'blitz' && this.modeKind !== 'expedition') return null;
     // Påbegynte brett forklares ikke: dagsklokken går alt, og rommet kan være tapt.
     if (this.commands.length > 0 || this.view.movesUsed > 0) return null;
+    const rule = this.dailyRule();
+    if (rule !== null) return dailyRuleIntro(rule);
     if (ops.has('rotate') || ops.has('mirror')) return this.hasLearnedSegments() ? null : { ...helpSpec(ops), id: FIRST_TOOLS_ID };
     const { introsSeen, stars } = services(this).store.data;
     const knowsGoal = ['w1-01', FIRST_TOOLS_ID].some((id) => introsSeen.includes(id)) || (stars['w1-01']?.stars ?? 0) > 0;
     return knowsGoal ? null : { ...helpSpec(ops), id: FIRST_SWAP_ID };
+  }
+
+  /** Fast lengde brukes annerledes enn utsnittene i kampanjen, så den forklares også for den som kan dem. */
+  private dailyRule(): FixedRule | null {
+    const { allowedOps, segmentLength } = this.level.rules;
+    if (this.modeKind !== 'daily' || segmentLength === undefined) return null;
+    return { tool: allowedOps.has('mirror') ? 'mirror' : 'rotate', length: segmentLength };
   }
 
   private hasLearnedSegments(): boolean {
@@ -1336,7 +1346,8 @@ export class BoardScene extends Phaser.Scene {
     if (this.intro !== null || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null) return;
     this.machine.reset();
     this.syncGestureVisuals();
-    this.introSpec = (this.modeKind === 'fastlengde' ? fastLengdeIntro(this.levelId) : null) ?? helpSpec(this.level.rules.allowedOps);
+    const rule = this.dailyRule();
+    this.introSpec = (this.modeKind === 'fastlengde' ? fastLengdeIntro(this.levelId) : rule === null ? null : { ...dailyRuleIntro(rule), id: HELP_ID }) ?? helpSpec(this.level.rules.allowedOps);
     this.intro = new IntroOverlay(this, this.introSpec, services(this).settings().reducedMotion, () => this.dismissIntro());
     // Brettflaten krymper for panelet; samme omlegging som ved resize.
     this.onResize();
@@ -1678,8 +1689,11 @@ export class BoardScene extends Phaser.Scene {
         return { top: moves, topSize: HUD_TOP, bottom: `Sticky ${this.level.n}/3 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: 'Nabobytte · Lenkede par flyttes sammen' };
       case 'fastlengde':
         return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/10 · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: `${fastLengdeTool(this.level)} · trykk og dra rammen` };
-      case 'daily':
-        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules.allowedOps) };
+      case 'daily': {
+        const rule = this.dailyRule();
+        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(),
+          operations: rule === null ? operationSummary(this.level.rules.allowedOps) : `Dagens regel: ${ruleName(rule)} · trykk og dra rammen` };
+      }
       case 'blitz': {
         const urgent = blitzUrgency(this.clock.remainingMs);
         return {

@@ -60,9 +60,8 @@ export class DailyScene extends Phaser.Scene {
       makeLabel(this, cx, top + 92 * step, ruleName(puzzle.rule), { size: compact ? 26 : 34, color: COLORS.star, bold: true });
       const text = makeLabel(this, cx, top + 126 * step, ruleText(puzzle.rule), { size: 15, font: 'body' });
       text.setScale(Math.min(1, (screenWidth(this) - 32) / text.width));
-      makeLabel(this, cx, top + 152 * step, `${puzzle.symbols.length} brikker · mål ${puzzle.target} trekk`, { size: 15, color: COLORS.inkMuted, font: 'body' });
+      makeLabel(this, cx, top + 152 * step, best === undefined ? `${puzzle.symbols.length} brikker · mål ${puzzle.target} trekk` : `Mål ${puzzle.target} · beste ${best.moves} trekk på ${mmss(best.timeMs)}`, { size: 15, color: COLORS.inkMuted, font: 'body' });
     }
-    if (best !== undefined) makeLabel(this, cx, top + 180 * step, `Beste: ${best.moves} trekk · ${mmss(best.timeMs)}`, { size: 16, font: 'body' });
 
     const pitch = BUTTON_H + SPACE.md;
     const buttonsTop = Math.min(h * 0.58, h - pitch * 2 - BUTTON_H / 2 - 20);

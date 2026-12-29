@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hook, tap } from './helpers';
+import { hook, playFixed, tap } from './helpers';
 import { waitForSceneFrame } from './menu-navigation';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 
@@ -61,15 +61,15 @@ test('Blitz forklarer mål og verktøy én gang hver, og klokken venter så leng
   await expect.poll(() => h.clockMs()).toBeLessThan(running);
 });
 
+/** 23. desember 2026 er regelen Speil 6. */
+const DAY_LENGTH = 6;
+
 test('et påbegynt dagsbrett får ikke forklaringen, for klokken går alt', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
   await start(page, 'daily');
   const h = hook(page);
   await h.dismissIntro();
-  const { tiles } = await h.view();
-  const i = tiles.findIndex((tile, n) => tile.symbol !== tiles[n + 1]?.symbol);
-  await tap(page, await h.slot(i));
-  await tap(page, await h.slot(i + 1));
+  await playFixed(page, 0, DAY_LENGTH);
   await expect.poll(async () => (await h.view()).movesUsed).toBe(1);
   // Som en lagring fra før forklaringen fantes.
   await page.evaluate((key) => {
@@ -81,8 +81,7 @@ test('et påbegynt dagsbrett får ikke forklaringen, for klokken går alt', asyn
   expect(await h.introVisible()).toBe(false);
 });
 
-test('Daglig forklarer utsnitt første gang, men ikke igjen', async ({ page }) => {
-  // En dato der dagens brett tillater utsnitt, uansett når testen kjøres.
+test('Daglig forklarer dagens regel første gang, men ikke igjen', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
   await start(page, 'daily');
   const h = hook(page);
@@ -92,12 +91,13 @@ test('Daglig forklarer utsnitt første gang, men ikke igjen', async ({ page }) =
   expect(await h.introVisible()).toBe(false);
 });
 
-for (const mode of ['blitz', 'daily'] as const) {
-  test(`den som har lært Roter i kampanjen, får ingen forklaring i ${mode}`, async ({ page }) => {
+for (const [mode, explained] of [['blitz', false], ['daily', true]] as const) {
+  // Fast lengde brukes annerledes enn utsnittene i kampanjen, så Daglig forklarer den likevel.
+  test(`den som har lært Roter i kampanjen, får ${explained ? 'bare dagens regel' : 'ingen forklaring'} i ${mode}`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-23T12:00:00Z'));
     await page.addInitScript(({ key, value }) => localStorage.setItem(key, value),
       { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), introsSeen: ['w1-01', 'w2-01'] }) });
     await start(page, mode);
-    expect(await hook(page).introVisible()).toBe(false);
+    expect(await hook(page).introVisible()).toBe(explained);
   });
 }

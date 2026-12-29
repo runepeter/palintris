@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { SaveData } from '../src/core/storage';
-import { matches } from '../src/core/palindrome';
-import { hook } from './helpers';
+import { dismissIntroIfVisible, hook, playFixed } from './helpers';
 import { startJourney } from './menu-navigation';
 
 test('menyknappen avslutter kampanjen og lar spilleren starte igjen', async ({ page }) => {
@@ -25,26 +24,13 @@ test('menyknappen virker mens blitzklokken oppdateres', async ({ page }) => {
 });
 
 test('avsluttet dagsbrett lagres og klokken står stille i menyen', async ({ page }) => {
+  // Regelen denne dagen er Speil 6.
+  await page.clock.install({ time: new Date('2026-12-23T12:00:00Z') });
   await page.goto('/?mode=daily');
   await page.waitForFunction(() => window.__palintris?.mode === 'daily');
   const h = hook(page);
-  const start = (await h.view()).tiles;
-  const index = start.findIndex((tile, i) => {
-    const next = start[i + 1];
-    if (next === undefined || tile.locked || next.locked || matches(tile, next)) return false;
-    const swapped = [...start];
-    swapped[i] = next;
-    swapped[i + 1] = tile;
-    return swapped.some((t, j) => {
-      const opposite = swapped[swapped.length - 1 - j];
-      return opposite !== undefined && !matches(t, opposite);
-    });
-  });
-  expect(index).toBeGreaterThanOrEqual(0);
-  const a = await h.slot(index);
-  const b = await h.slot(index + 1);
-  await page.mouse.click(a.x, a.y);
-  await page.mouse.click(b.x, b.y);
+  await dismissIntroIfVisible(page);
+  await playFixed(page, 0, 6);
   await h.waitIdle();
   const tiles = (await h.view()).tiles;
   await page.waitForTimeout(250);
