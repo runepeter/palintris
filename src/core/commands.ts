@@ -16,6 +16,7 @@ export type RejectReason =
   | 'quotaExhausted'
   | 'notAdjacent'
   | 'segmentTooShort'
+  | 'segmentLength'
   | 'segmentContainsLocked'
   | 'handEmpty'
   | 'minLength'

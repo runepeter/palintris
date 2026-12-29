@@ -177,7 +177,7 @@ export class ResultScene extends Phaser.Scene {
     };
     makeButton(this, {
       x: buttonsX, y: buttonsTop, width: 268, height: 58,
-      label: canContinue ? (this.mode === 'sticky' ? 'Neste prøvebrett  →' : 'Neste speil  →') : toWorldMap ? 'Til verdenskartet  →' : 'Til menyen  →', accent,
+      label: canContinue ? (this.mode === 'sticky' || this.mode === 'fastlengde' ? 'Neste prøvebrett  →' : 'Neste speil  →') : toWorldMap ? 'Til verdenskartet  →' : 'Til menyen  →', accent,
       onClick: this.primary,
     });
     if (this.mode === 'campaign' && trial !== undefined && trial.id === 'journey-quota-01' && journeyTrialUnlocked('journey-quota-02', s.store.data)) {
@@ -329,6 +329,7 @@ export class ResultScene extends Phaser.Scene {
 
   private resultEyebrow(world: number): string {
     if (this.mode === 'sticky') return `STICKY  ·  PRØVEBRETT ${this.levelId.slice(-2)}/03`;
+    if (this.mode === 'fastlengde') return `FAST LENGDE  ·  PRØVEBRETT ${this.levelId.slice(-2)}/10`;
     if (this.mode === 'daily') return 'DAGENS SPEIL ER ÅPNET';
     if (this.mode === 'free') return `FRI SPILLING  ·  VERDEN ${world}`;
     const trial = journeyTrial(this.levelId);

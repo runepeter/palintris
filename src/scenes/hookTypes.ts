@@ -31,6 +31,8 @@ export interface TestHook {
   /** Blitz: tid igjen. Daglig/kampanje: aktiv tid brukt. */
   clockMs(): number;
   bannerVisible(): boolean;
+  /** Bannerets skala, og bredden på ramme og bredeste tekst før skalering. */
+  bannerBox(): { readonly scale: number; readonly width: number; readonly textWidth: number } | null;
   /** Sant mens kampanjeintroen står. Nivåer uten intro, og sette introer, gir usant. */
   introVisible(): boolean;
   /** Lukker introen som «Skjønner» ville gjort, og merker den som sett. */

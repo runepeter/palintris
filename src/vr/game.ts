@@ -23,6 +23,7 @@ const REJECTED: Readonly<Record<SessionReject, string>> = {
   quotaExhausted: 'Steinen har ingen flytt igjen',
   notAdjacent: 'Bare naboer kan bytte plass',
   segmentTooShort: 'Speil trenger minst tre steiner',
+  segmentLength: 'Utsnittet har feil lengde på dette brettet',
   segmentContainsLocked: 'Det er en låst stein i utsnittet',
   handEmpty: 'Du har ingen igjen',
   minLength: 'Rekken kan ikke bli kortere',

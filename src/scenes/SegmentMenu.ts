@@ -12,6 +12,8 @@ const PITCH = 84;
 const EDGE = 8;
 /** Plass menyen trenger når knappene står under hverandre ved siden av brettet. */
 export const STACK_SIZE = { width: BUTTON_W + 2 * EDGE, height: 2 * STACK_PITCH + BUTTON_H + EDGE } as const;
+/** Bredden til knapper på rad, med luft på begge sider. */
+export const menuWidth = (count: number): number => (count - 1) * PITCH + BUTTON_W + 2 * EDGE;
 const DIMMED = 0.65;
 const EMPTY_W = 170;
 
@@ -73,7 +75,7 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
   }
 
   /** Viser bare operasjoner brettet støtter, og klemmer menyen innenfor skjermen. */
-  show(x: number, y: number, options: readonly SegmentOption[], stacked = false): void {
+  show(x: number, y: number, options: readonly SegmentOption[], stacked = false, fixedLength?: number): void {
     const active = new Map(options.map((option) => [option.action, option.enabled]));
     const visible = this.buttons.filter((button) => active.has(button.action));
     this.enabled = new Set(options.filter((option) => option.enabled).map((option) => option.action));
@@ -84,7 +86,10 @@ export class SegmentMenu extends Phaser.GameObjects.Container {
       button.node.setPosition(button.dx, button.dy).setVisible(true);
       const enabled = active.get(button.action) === true;
       button.node.setAlpha(enabled ? 1 : DIMMED);
-      button.label.setText(button.action === 'mirror' && !enabled ? 'Speil 3+' : BUTTONS.find((b) => b.action === button.action)?.label ?? '');
+      // Rekken går rundt hjørnet, så «venstre» ville pekt feil vei i nederste rad.
+      const base = fixedLength !== undefined && button.action !== 'mirror' ? (button.action === 'rotateLeft' ? 'Mot klokka' : 'Med klokka')
+        : BUTTONS.find((b) => b.action === button.action)?.label ?? '';
+      button.label.setText(button.action === 'mirror' && !enabled ? 'Speil 3+' : fixedLength === undefined ? base : `${base} ${fixedLength}`);
     });
     for (const button of this.buttons) {
       if (!active.has(button.action)) button.node.setVisible(false);
