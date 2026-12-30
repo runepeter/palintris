@@ -30,7 +30,7 @@ test('avsluttet dagsbrett lagres og klokken står stille i menyen', async ({ pag
   await page.waitForFunction(() => window.__palintris?.mode === 'daily');
   const h = hook(page);
   await dismissIntroIfVisible(page);
-  await playFixed(page, 0, 6);
+  await playFixed(page, 0, 5, 'mirror');
   await h.waitIdle();
   const tiles = (await h.view()).tiles;
   await page.waitForTimeout(250);

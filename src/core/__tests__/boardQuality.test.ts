@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { outsideInMoves, patternKey } from '../boardQuality';
+import { hasRealChoice, outsideInMoves, patternKey } from '../boardQuality';
 import { makeLevel, rulesFor, type Recipe } from '../level';
 import { makeRules } from '../rules';
 import { solve } from '../solver';
@@ -71,5 +71,15 @@ describe('kvalitetskrav i makeLevel', () => {
     const level = makeLevel({ ...free, allowedOps: ['swap', 'mirror'], movesRange: [2, 3], needs: ['mirror'] }, options)!;
     const withoutTool = solve({ rules: makeRules(['swap']), tiles: level.tiles, hand: level.hand, maxMoves: level.target, limits: { states: 50_000 } });
     expect(withoutTool.status).toBe('unreachableWithinBudget');
+  });
+});
+
+describe('hasRealChoice', () => {
+  it('avviser brett der låsen bare gir to plasseringer', () => {
+    expect(hasRealChoice(makeRules(['mirror'], 4), tilesFromString('ACCDAdCC'), NO_HAND, 4)).toBe(false);
+  });
+
+  it('avviser brett der alle førstetrekk er like gode', () => {
+    expect(hasRealChoice(makeRules(['rotate'], 3), tilesFromString('DEBEaDEBEA'), NO_HAND, 5)).toBe(false);
   });
 });

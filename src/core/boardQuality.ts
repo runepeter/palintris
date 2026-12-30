@@ -1,6 +1,6 @@
 import { isPalindrome, matches } from './palindrome';
 import type { Rules } from './rules';
-import { legalMoves, stateKey } from './solver';
+import { legalMoves, solve, stateKey } from './solver';
 import { applyMove } from './step';
 import type { Hand, Snapshot, Tile } from './tiles';
 import { makeSnapshot, WILD_SYMBOL } from './tiles';
@@ -65,4 +65,24 @@ export const outsideInMoves = (rules: Rules, tiles: readonly Tile[], hand: Hand,
     if (hits.some((s) => isPalindrome(s.tiles))) return moves;
     states = hits;
   }
+};
+
+const MIN_PLACEMENTS = 3;
+const CHOICE_STATES = 1_000_000;
+
+/**
+ * Sant når første trekk krever et valg: rammen kan stå minst tre steder, og minst ett lovlig trekk gjør at målet ryker.
+ * Uten dette slipper låser gjennom brett der spilleren bare kan veksle mellom to plasseringer.
+ */
+export const hasRealChoice = (rules: Rules, tiles: readonly Tile[], hand: Hand, target: number): boolean => {
+  const start = makeSnapshot(tiles, hand);
+  const moves = legalMoves(rules, start);
+  const placements = new Set(moves.flatMap((m) => (m.type === 'rotate' || m.type === 'mirror' ? [m.from] : [])));
+  if (placements.size < MIN_PLACEMENTS) return false;
+  return moves.some((move) => {
+    const next = applyMove(rules, start, move);
+    if (!next.ok) return false;
+    const rest = solve({ rules, tiles: next.value.tiles, hand: next.value.hand, maxMoves: target - 1, limits: { states: CHOICE_STATES } });
+    return rest.status === 'unreachableWithinBudget';
+  });
 };

@@ -64,13 +64,15 @@ export const WORLD_RECIPES: readonly WorldRecipe[] = [
     scrambleRange: [2, 8],
     solverStates: OFFLINE_STATES,
     resistsOutsideIn: true,
+    realChoice: true,
   },
   {
     id: 'w3',
     lengthRange: [6, 9],
     alphabet: 4,
     allowedOps: [],
-    tools: [MIRROR_4, MIRROR_4, MIRROR_4, MIRROR_5, MIRROR_4, MIRROR_4, MIRROR_4],
+    // Speil 5 står bare på brett 4 og 7. Fra mål 4 finnes det nesten ingen slike brett med et reelt førstevalg.
+    tools: [MIRROR_4, MIRROR_4, MIRROR_4, MIRROR_5, MIRROR_4, MIRROR_4, MIRROR_5, ...Array<Tool>(8).fill(MIRROR_4)],
     movesRange: [2, 5],
     slack: 4,
     hand: { wild: 0, remove: 0 },
@@ -78,13 +80,15 @@ export const WORLD_RECIPES: readonly WorldRecipe[] = [
     scrambleRange: [2, 9],
     solverStates: OFFLINE_STATES,
     resistsOutsideIn: true,
+    realChoice: true,
   },
   {
     id: 'w4',
     lengthRange: [8, 10],
     alphabet: 5,
     allowedOps: [],
-    tools: [MIRROR_4, ROTATE_3],
+    // Med Roter 3 finnes det nesten ingen låste brett med mål 5 og et reelt førstevalg, så slutten bruker Roter 4.
+    tools: [...Array<readonly [Tool, Tool]>(5).fill([MIRROR_4, ROTATE_3]).flat(), MIRROR_4, ROTATE_4, MIRROR_4, ROTATE_4, MIRROR_4],
     movesRange: [3, 5],
     slack: 4,
     hand: { wild: 0, remove: 0 },
@@ -93,6 +97,7 @@ export const WORLD_RECIPES: readonly WorldRecipe[] = [
     solverStates: OFFLINE_STATES,
     needs: ['locked'],
     resistsOutsideIn: true,
+    realChoice: true,
   },
   {
     id: 'w5',
@@ -108,6 +113,7 @@ export const WORLD_RECIPES: readonly WorldRecipe[] = [
     solverStates: OFFLINE_STATES,
     needs: ['hand'],
     resistsOutsideIn: true,
+    realChoice: true,
   },
   {
     id: 'w6',
@@ -123,6 +129,7 @@ export const WORLD_RECIPES: readonly WorldRecipe[] = [
     solverStates: OFFLINE_STATES,
     needs: ['hand'],
     resistsOutsideIn: true,
+    realChoice: true,
   },
 ];
 
@@ -146,7 +153,7 @@ export const levelRecipe = (world: WorldRecipe, n: number): Recipe => {
     ...recipe,
     movesRange: [target, target],
     // Introbrett skal vise én ting tydelig. De kan være så enkle at oppskriften holder.
-    ...(intro ? { resistsOutsideIn: false } : {}),
+    ...(intro ? { resistsOutsideIn: false, realChoice: false } : {}),
     ...(tool === undefined ? {} : {
       allowedOps: [tool.op, ...recipe.allowedOps],
       segmentLength: tool.length,

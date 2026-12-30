@@ -3331,32 +3331,20 @@
       "contentVersion": 2,
       "tiles": [
         {
-          "id": 2,
-          "symbol": "A",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 3,
-          "symbol": "A",
+          "id": 6,
+          "symbol": "B",
           "locked": false,
           "wild": false
         },
         {
           "id": 5,
-          "symbol": "A",
+          "symbol": "D",
           "locked": false,
           "wild": false
         },
         {
-          "id": 4,
-          "symbol": "A",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 6,
-          "symbol": "C",
+          "id": 2,
+          "symbol": "B",
           "locked": false,
           "wild": false
         },
@@ -3374,7 +3362,25 @@
         },
         {
           "id": 7,
+          "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 8,
           "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 3,
+          "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 4,
+          "symbol": "A",
           "locked": false,
           "wild": false
         }
@@ -3386,50 +3392,25 @@
       "allowedOps": [
         "mirror"
       ],
-      "segmentLength": 4,
+      "segmentLength": 5,
       "target": 3,
       "targetExact": true,
       "budget": 7,
       "solution": [
         {
           "type": "mirror",
-          "from": 2,
-          "to": 5
-        },
-        {
-          "type": "mirror",
-          "from": 1,
-          "to": 4
-        },
-        {
-          "type": "mirror",
           "from": 0,
-          "to": 3
-        },
-        {
-          "type": "mirror",
-          "from": 2,
-          "to": 5
-        },
-        {
-          "type": "mirror",
-          "from": 0,
-          "to": 3
-        },
-        {
-          "type": "mirror",
-          "from": 1,
           "to": 4
         },
         {
           "type": "mirror",
           "from": 3,
-          "to": 6
+          "to": 7
         },
         {
           "type": "mirror",
-          "from": 0,
-          "to": 3
+          "from": 4,
+          "to": 8
         }
       ]
     },
@@ -3742,19 +3723,37 @@
       "contentVersion": 2,
       "tiles": [
         {
-          "id": 4,
+          "id": 0,
           "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 4,
+          "symbol": "A",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 6,
+          "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 8,
+          "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 1,
+          "symbol": "D",
           "locked": false,
           "wild": false
         },
         {
           "id": 3,
-          "symbol": "C",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 2,
           "symbol": "B",
           "locked": false,
           "wild": false
@@ -3766,7 +3765,7 @@
           "wild": false
         },
         {
-          "id": 0,
+          "id": 2,
           "symbol": "D",
           "locked": false,
           "wild": false
@@ -3774,18 +3773,6 @@
         {
           "id": 7,
           "symbol": "D",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 6,
-          "symbol": "B",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 1,
-          "symbol": "B",
           "locked": false,
           "wild": false
         }
@@ -3797,44 +3784,49 @@
       "allowedOps": [
         "mirror"
       ],
-      "segmentLength": 5,
+      "segmentLength": 4,
       "target": 4,
       "targetExact": true,
       "budget": 8,
       "solution": [
         {
           "type": "mirror",
-          "from": 0,
-          "to": 4
-        },
-        {
-          "type": "mirror",
           "from": 2,
-          "to": 6
-        },
-        {
-          "type": "mirror",
-          "from": 3,
-          "to": 7
-        },
-        {
-          "type": "mirror",
-          "from": 2,
-          "to": 6
-        },
-        {
-          "type": "mirror",
-          "from": 1,
           "to": 5
         },
         {
           "type": "mirror",
           "from": 0,
-          "to": 4
+          "to": 3
+        },
+        {
+          "type": "mirror",
+          "from": 5,
+          "to": 8
         },
         {
           "type": "mirror",
           "from": 0,
+          "to": 3
+        },
+        {
+          "type": "mirror",
+          "from": 3,
+          "to": 6
+        },
+        {
+          "type": "mirror",
+          "from": 5,
+          "to": 8
+        },
+        {
+          "type": "mirror",
+          "from": 4,
+          "to": 7
+        },
+        {
+          "type": "mirror",
+          "from": 1,
           "to": 4
         }
       ]
@@ -5155,26 +5147,26 @@
       "contentVersion": 2,
       "tiles": [
         {
+          "id": 2,
+          "symbol": "A",
+          "locked": false,
+          "wild": false
+        },
+        {
           "id": 4,
           "symbol": "A",
           "locked": false,
           "wild": false
         },
         {
-          "id": 0,
+          "id": 6,
           "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
-          "id": 1,
-          "symbol": "C",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 2,
-          "symbol": "D",
+          "id": 5,
+          "symbol": "A",
           "locked": false,
           "wild": false
         },
@@ -5185,21 +5177,21 @@
           "wild": false
         },
         {
-          "id": 5,
-          "symbol": "D",
-          "locked": true,
+          "id": 0,
+          "symbol": "B",
+          "locked": false,
           "wild": false
         },
         {
-          "id": 6,
+          "id": 1,
           "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
           "id": 7,
-          "symbol": "C",
-          "locked": false,
+          "symbol": "B",
+          "locked": true,
           "wild": false
         }
       ],
@@ -5217,33 +5209,28 @@
       "solution": [
         {
           "type": "mirror",
-          "from": 0,
-          "to": 3
-        },
-        {
-          "type": "mirror",
           "from": 1,
           "to": 4
         },
         {
           "type": "mirror",
-          "from": 0,
-          "to": 3
+          "from": 2,
+          "to": 5
         },
         {
           "type": "mirror",
-          "from": 1,
-          "to": 4
+          "from": 2,
+          "to": 5
         },
         {
           "type": "mirror",
-          "from": 1,
-          "to": 4
+          "from": 3,
+          "to": 6
         },
         {
           "type": "mirror",
-          "from": 0,
-          "to": 3
+          "from": 2,
+          "to": 5
         },
         {
           "type": "mirror",
@@ -5496,62 +5483,62 @@
       "contentVersion": 2,
       "tiles": [
         {
-          "id": 0,
-          "symbol": "D",
+          "id": 2,
+          "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
           "id": 3,
-          "symbol": "E",
+          "symbol": "A",
           "locked": false,
           "wild": false
         },
         {
-          "id": 1,
+          "id": 0,
           "symbol": "B",
           "locked": false,
           "wild": false
         },
         {
-          "id": 2,
+          "id": 1,
           "symbol": "E",
           "locked": false,
           "wild": false
         },
         {
           "id": 4,
-          "symbol": "A",
+          "symbol": "D",
           "locked": true,
           "wild": false
         },
         {
-          "id": 9,
+          "id": 5,
           "symbol": "D",
           "locked": false,
           "wild": false
         },
         {
           "id": 6,
-          "symbol": "E",
+          "symbol": "A",
           "locked": false,
           "wild": false
         },
         {
           "id": 8,
-          "symbol": "B",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 7,
           "symbol": "E",
           "locked": false,
           "wild": false
         },
         {
-          "id": 5,
-          "symbol": "A",
+          "id": 7,
+          "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 9,
+          "symbol": "B",
           "locked": false,
           "wild": false
         }
@@ -5563,50 +5550,62 @@
       "allowedOps": [
         "rotate"
       ],
-      "segmentLength": 3,
+      "segmentLength": 4,
       "target": 5,
       "targetExact": true,
       "budget": 9,
       "solution": [
         {
           "type": "rotate",
-          "from": 7,
+          "from": 6,
           "to": 9,
           "dir": "right"
         },
         {
           "type": "rotate",
+          "from": 5,
+          "to": 8,
+          "dir": "left"
+        },
+        {
+          "type": "rotate",
+          "from": 0,
+          "to": 3,
+          "dir": "right"
+        },
+        {
+          "type": "rotate",
+          "from": 5,
+          "to": 8,
+          "dir": "left"
+        },
+        {
+          "type": "rotate",
           "from": 6,
+          "to": 9,
+          "dir": "right"
+        },
+        {
+          "type": "rotate",
+          "from": 5,
           "to": 8,
           "dir": "left"
         },
         {
           "type": "rotate",
           "from": 5,
-          "to": 7,
-          "dir": "left"
-        },
-        {
-          "type": "rotate",
-          "from": 6,
           "to": 8,
           "dir": "right"
         },
         {
           "type": "rotate",
-          "from": 7,
-          "to": 9,
+          "from": 5,
+          "to": 8,
           "dir": "right"
         },
         {
           "type": "rotate",
-          "from": 1,
-          "to": 3,
-          "dir": "right"
-        },
-        {
-          "type": "rotate",
-          "from": 1,
+          "from": 0,
           "to": 3,
           "dir": "right"
         }
@@ -5729,62 +5728,62 @@
       "contentVersion": 2,
       "tiles": [
         {
-          "id": 4,
+          "id": 5,
           "symbol": "E",
           "locked": false,
           "wild": false
         },
         {
           "id": 2,
+          "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 3,
+          "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 4,
+          "symbol": "E",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 0,
+          "symbol": "A",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 6,
           "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
           "id": 1,
-          "symbol": "E",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 3,
           "symbol": "B",
           "locked": false,
           "wild": false
         },
         {
-          "id": 0,
+          "id": 7,
           "symbol": "D",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 5,
-          "symbol": "E",
           "locked": true,
           "wild": false
         },
         {
-          "id": 7,
-          "symbol": "C",
-          "locked": false,
-          "wild": false
-        },
-        {
           "id": 8,
-          "symbol": "E",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 6,
           "symbol": "B",
           "locked": false,
           "wild": false
         },
         {
           "id": 9,
-          "symbol": "D",
+          "symbol": "A",
           "locked": false,
           "wild": false
         }
@@ -5796,46 +5795,58 @@
       "allowedOps": [
         "rotate"
       ],
-      "segmentLength": 3,
+      "segmentLength": 4,
       "target": 5,
       "targetExact": true,
       "budget": 9,
       "solution": [
         {
           "type": "rotate",
-          "from": 6,
-          "to": 8,
+          "from": 0,
+          "to": 3,
           "dir": "right"
         },
         {
           "type": "rotate",
-          "from": 2,
+          "from": 1,
           "to": 4,
-          "dir": "right"
+          "dir": "left"
         },
         {
           "type": "rotate",
           "from": 0,
-          "to": 2,
+          "to": 3,
           "dir": "right"
         },
         {
           "type": "rotate",
+          "from": 3,
+          "to": 6,
+          "dir": "left"
+        },
+        {
+          "type": "rotate",
           "from": 2,
-          "to": 4,
+          "to": 5,
+          "dir": "left"
+        },
+        {
+          "type": "rotate",
+          "from": 3,
+          "to": 6,
+          "dir": "left"
+        },
+        {
+          "type": "rotate",
+          "from": 2,
+          "to": 5,
           "dir": "left"
         },
         {
           "type": "rotate",
           "from": 1,
-          "to": 3,
-          "dir": "left"
-        },
-        {
-          "type": "rotate",
-          "from": 2,
           "to": 4,
-          "dir": "right"
+          "dir": "left"
         }
       ]
     },
@@ -8909,13 +8920,43 @@
       "tiles": [
         {
           "id": 2,
-          "symbol": "E",
+          "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
           "id": 4,
+          "symbol": "E",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 9,
+          "symbol": "B",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 6,
+          "symbol": "E",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 8,
           "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 0,
+          "symbol": "A",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 10,
+          "symbol": "A",
           "locked": false,
           "wild": false
         },
@@ -8926,44 +8967,20 @@
           "wild": false
         },
         {
-          "id": 0,
-          "symbol": "D",
+          "id": 11,
+          "symbol": "B",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 7,
+          "symbol": "A",
           "locked": false,
           "wild": false
         },
         {
           "id": 1,
-          "symbol": "D",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 6,
-          "symbol": "D",
-          "locked": true,
-          "wild": false
-        },
-        {
-          "id": 7,
-          "symbol": "E",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 8,
-          "symbol": "D",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 9,
-          "symbol": "D",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 10,
-          "symbol": "C",
+          "symbol": "B",
           "locked": false,
           "wild": false
         }
@@ -8983,22 +9000,23 @@
       "budget": 8,
       "solution": [
         {
+          "type": "mirror",
+          "from": 6,
+          "to": 10
+        },
+        {
+          "type": "mirror",
+          "from": 4,
+          "to": 8
+        },
+        {
           "type": "remove",
-          "tileId": 10
+          "tileId": 11
         },
         {
           "type": "mirror",
-          "from": 0,
-          "to": 4
-        },
-        {
-          "type": "mirror",
-          "from": 0,
-          "to": 4
-        },
-        {
-          "type": "insertWild",
-          "at": 1
+          "from": 3,
+          "to": 7
         },
         {
           "type": "mirror",
@@ -9009,6 +9027,15 @@
           "type": "mirror",
           "from": 1,
           "to": 5
+        },
+        {
+          "type": "insertWild",
+          "at": 3
+        },
+        {
+          "type": "mirror",
+          "from": 5,
+          "to": 9
         }
       ]
     },
@@ -9165,61 +9192,61 @@
       "tiles": [
         {
           "id": 0,
-          "symbol": "C",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 12,
-          "symbol": "C",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 1,
-          "symbol": "B",
-          "locked": true,
-          "wild": false
-        },
-        {
-          "id": 4,
-          "symbol": "B",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 3,
           "symbol": "D",
           "locked": false,
           "wild": false
         },
         {
-          "id": 6,
-          "symbol": "A",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 5,
-          "symbol": "A",
-          "locked": false,
-          "wild": false
-        },
-        {
-          "id": 7,
-          "symbol": "B",
-          "locked": true,
-          "wild": false
-        },
-        {
-          "id": 8,
-          "symbol": "D",
+          "id": 2,
+          "symbol": "C",
           "locked": false,
           "wild": false
         },
         {
           "id": 9,
           "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 7,
+          "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 12,
+          "symbol": "E",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 1,
+          "symbol": "B",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 5,
+          "symbol": "C",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 4,
+          "symbol": "D",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 8,
+          "symbol": "B",
+          "locked": false,
+          "wild": false
+        },
+        {
+          "id": 3,
+          "symbol": "B",
           "locked": false,
           "wild": false
         },
@@ -9231,8 +9258,8 @@
         },
         {
           "id": 11,
-          "symbol": "C",
-          "locked": false,
+          "symbol": "D",
+          "locked": true,
           "wild": false
         }
       ],
@@ -9252,36 +9279,31 @@
       "solution": [
         {
           "type": "mirror",
-          "from": 3,
-          "to": 6
-        },
-        {
-          "type": "mirror",
-          "from": 8,
-          "to": 11
-        },
-        {
-          "type": "mirror",
-          "from": 8,
-          "to": 11
-        },
-        {
-          "type": "mirror",
-          "from": 8,
-          "to": 11
+          "from": 6,
+          "to": 9
         },
         {
           "type": "remove",
           "tileId": 12
         },
         {
-          "type": "insertWild",
-          "at": 4
+          "type": "mirror",
+          "from": 1,
+          "to": 4
         },
         {
           "type": "mirror",
-          "from": 3,
-          "to": 6
+          "from": 2,
+          "to": 5
+        },
+        {
+          "type": "insertWild",
+          "at": 9
+        },
+        {
+          "type": "mirror",
+          "from": 5,
+          "to": 8
         },
         {
           "type": "mirror",
@@ -9290,8 +9312,18 @@
         },
         {
           "type": "mirror",
-          "from": 8,
-          "to": 11
+          "from": 3,
+          "to": 6
+        },
+        {
+          "type": "mirror",
+          "from": 6,
+          "to": 9
+        },
+        {
+          "type": "mirror",
+          "from": 2,
+          "to": 5
         }
       ]
     },

@@ -1,4 +1,4 @@
-import { outsideInMoves, patternKey } from './boardQuality';
+import { hasRealChoice, outsideInMoves, patternKey } from './boardQuality';
 import type { MoveCommand } from './commands';
 import type { Candidate } from './generator';
 import { generateCandidate } from './generator';
@@ -26,6 +26,8 @@ export interface Recipe {
   readonly needs?: readonly Mechanic[];
   /** Avvis brett der oppskriften «utenfra og inn» når målet. */
   readonly resistsOutsideIn?: boolean;
+  /** Avvis brett der første trekk ikke er et valg. Se hasRealChoice. */
+  readonly realChoice?: boolean;
 }
 
 export interface Level {
@@ -148,6 +150,7 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
     const budget = target + recipe.slack;
     if (!needs.every((mechanic) => needsMechanic(mechanic, c, recipe, target, targetExact))) continue;
     if (recipe.resistsOutsideIn === true && outsideInMoves(rules, c.tiles, c.hand, target) !== null) continue;
+    if (recipe.realChoice === true && !hasRealChoice(rules, c.tiles, c.hand, target)) continue;
 
     return {
       id: opts.id,

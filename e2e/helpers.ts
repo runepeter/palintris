@@ -143,16 +143,6 @@ export const dismissIntroIfVisible = async (page: Page): Promise<void> => {
   if (await h.introVisible()) await h.dismissIntro();
 };
 
-/** Legger rammen rundt utsnittet som starter i `from`, på et brett med fast lengde, og velger verktøyet. */
-export const playFixed = async (page: Page, from: number, length: number): Promise<void> => {
-  const h = hook(page);
-  await tap(page, await h.slot(from + Math.floor((length - 1) / 2)));
-  await page.waitForFunction(() => window.__palintris?.state().name === 'menu');
-  const button = (await h.menu())?.[0];
-  if (button === undefined) throw new Error('mangler verktøy');
-  await tap(page, button);
-};
-
 /** Roterer et utsnitt slik en spiller gjør: trykk på første og siste brikke, så på Venstre eller Høyre. */
 export const rotateSegment = async (page: Page, from: number, to: number, dir: 'left' | 'right'): Promise<void> => {
   const h = hook(page);

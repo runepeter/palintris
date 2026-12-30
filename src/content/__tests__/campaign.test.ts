@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, getCampaignLevel } from '../campaign';
 import { BUILD_ATTEMPTS, CAMPAIGN_VERSION, INTRO_LEVELS, levelRecipe, WORLD_RECIPES } from '../recipes';
-import { outsideInMoves, patternKey } from '../../core/boardQuality';
+import { hasRealChoice, outsideInMoves, patternKey } from '../../core/boardQuality';
 import { validateSolution } from '../../core/generator';
 import { makeLevel, rulesFor } from '../../core/level';
 import { canBecomePalindrome, isPalindrome } from '../../core/palindrome';
@@ -67,6 +67,12 @@ describe('campaign.v2.json', () => {
   it('å pare utenfra og inn når ikke målet fra verden 2, utenom introbrettene', () => {
     for (const level of CAMPAIGN.levels.filter((l) => l.recipeId !== 'w1' && INTRO_LEVELS[l.id] === undefined)) {
       expect(outsideInMoves(rulesFor(level), level.tiles, level.hand, level.target), level.id).toBeNull();
+    }
+  });
+
+  it('fra verden 2 har første trekk et reelt valg, utenom introbrettene', () => {
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId !== 'w1' && INTRO_LEVELS[l.id] === undefined)) {
+      expect(hasRealChoice(rulesFor(level), level.tiles, level.hand, level.target), level.id).toBe(true);
     }
   });
 
