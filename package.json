@@ -18,6 +18,7 @@
     "e2e:release": "npm run build && playwright test --config e2e/release.config.ts",
     "e2e:quest": "npm run build:quest && playwright test --config e2e/quest.config.ts",
     "build:campaign": "tsx scripts/build-campaign.ts",
+    "build:daily": "tsx scripts/build-daily.ts",
     "sidecar": "node --import tsx scripts/sidecar/cli.ts"
   },
   "keywords": [
