@@ -27,12 +27,12 @@ import type { BoardLayout, LayoutKind } from '../game/layout';
 import { computeLayout, hitGap, hitTile } from '../game/layout';
 import { BLITZ_NEXT } from '../game/modes/blitz';
 import type { BoardMode, ModeLevel } from '../game/modes/types';
-import { moveAnimationFor, rotationControlsLayout, wholeRotationPath, rotationPoint, type MoveAnimation, type RotationPath } from '../game/moveAnimation';
+import { moveAnimationFor, wholeRotationPath, rotationPoint, type MoveAnimation, type RotationPath } from '../game/moveAnimation';
 import { FAST_LENGDE_LEVELS, isFastLengdeStart, movesNeeded } from '../game/modes/fastlengde';
 import { STICKY_LEVELS } from '../game/modes/sticky';
 import type { SessionReject, SessionView } from '../game/session';
 import { BoardSession, type SessionHint } from '../game/session';
-import { canUseSpeilglimt, speilglimtBalance } from '../game/tools';
+import { canUseSpeilglimt, earnedSpeilglimt, speilglimtBalance } from '../game/tools';
 import { speilglimtHandLayout, speilglimtInstruction, type HandBox, type SpeilglimtInstruction } from './speilglimtPresentation';
 import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/theme';
 import { Effects } from './effects';
@@ -211,7 +211,6 @@ export class BoardScene extends Phaser.Scene {
   /** Introen for nivået, når det har en og den ikke er sett før. */
   private intro: IntroOverlay | null = null;
   private introSpec: IntroSpec | null = null;
-  private rotationControls!: Phaser.GameObjects.Container;
   private rotationTrail!: Phaser.GameObjects.Graphics;
   private rotationTween: Phaser.Tweens.Tween | null = null;
   private rotationLanding: Phaser.Time.TimerEvent | null = null;
@@ -397,7 +396,7 @@ export class BoardScene extends Phaser.Scene {
       s.modes.campaign.beginAttempt(level.id, this.devPreview);
       this.elapsedMs = campaignProgress(s.store.data).firstAttempts[level.id]?.activeMs ?? 0;
     }
-    this.createRotationControls();
+    this.rotationTrail = this.add.graphics().setDepth(8).setName('rotation-trail');
     this.startBoard(level);
     if (this.modeKind === 'sticky') this.stickyLinks = new StickyLinks(this, s.settings().reducedMotion);
     if (this.modeKind === 'blitz') this.clock.start();
@@ -552,7 +551,6 @@ export class BoardScene extends Phaser.Scene {
   override update(time: number, delta: number): void {
     if (this.aborted) return;
     this.updateSpeilglimtButton();
-    this.rotationControls.setVisible(this.rotationAvailable() && !this.view.solved && this.sacrificePrompt === null);
     this.helpButton.setVisible(this.intro === null && !this.view.solved && this.sacrificePrompt === null);
     if (this.deferredIntro && this.pendingTweens === 0) this.dismissIntro();
     this.machine.tick(time);
@@ -1046,11 +1044,10 @@ export class BoardScene extends Phaser.Scene {
     this.wildGhost.setPosition(s.x, s.y);
   }
 
-  /** I lavt landskap er det ikke plass over brettet; da brukes høyre side, under «Hele brettet» når den vises. */
+  /** I lavt landskap er det ikke plass over brettet; da brukes høyre side. */
   private besideBoard(): { x: number; y: number } | null {
     const side = contentLeft(this);
-    const controls = rotationControlsLayout(screenWidth(this), screenHeight(this));
-    const top = this.rotationAvailable() && controls.mode === 'sides' ? controls.right.y + controls.height / 2 + SPACE.sm : HUD_HEIGHT;
+    const top = HUD_HEIGHT;
     const bottom = screenHeight(this) - SPACE.sm;
     if (side < STACK_SIZE.width || bottom - top < STACK_SIZE.height) return null;
     return { x: screenWidth(this) - side / 2, y: (top + bottom) / 2 };
@@ -1363,26 +1360,6 @@ export class BoardScene extends Phaser.Scene {
     this.introSpec = null;
   }
 
-  private rotationAvailable(): boolean {
-    // Et utsnitt over hele brettet kan aldri roteres med en låst brikke i seg.
-    return this.level.rules.allowedOps.has('rotate') && this.level.rules.segmentLength === undefined && !this.view.tiles.some((t) => t.locked) && this.intro === null &&
-      this.hasLearnedSegments();
-  }
-
-  private createRotationControls(): void {
-    this.rotationTrail = this.add.graphics().setDepth(8).setName('rotation-trail');
-    // Verktøymenyen kan ligge over knappene. Den handler på trykk ned, så her avgjøres det da, ikke ved slipp.
-    let allowedPress = false;
-    const buttons = (['rotateLeft', 'rotateRight'] as const).map((action, i) => makeButton(this, {
-      x: 0, y: 0, width: 152, height: 44, label: `Hele brettet ${i === 0 ? '←' : '→'}`, labelSize: 14, accent: this.accent(),
-      onClick: () => {
-        if (!allowedPress || this.inputLocked || this.pendingTweens > 0 || this.view.solved || this.sacrificePrompt !== null || !this.rotationAvailable()) return;
-        this.applyIntents([{ type: 'segment', from: 0, to: this.view.tiles.length - 1, action }]);
-      },
-    }).on('pointerdown', (p: Phaser.Input.Pointer) => { allowedPress = !this.menu.covers(p.x / PIXEL_RATIO, p.y / PIXEL_RATIO); }));
-    this.rotationControls = this.add.container(0, 0, buttons).setDepth(15).setName('rotation-controls');
-  }
-
   private clearRotation(): void {
     this.rotationTween?.remove();
     this.rotationTween = null;
@@ -1436,13 +1413,7 @@ export class BoardScene extends Phaser.Scene {
       makeBackdrop(this, 'board');
     }
     this.intro?.layout(w - SPACE.xl, screenHeight(this) - HAND_HEIGHT - SPACE.md);
-    const controls = rotationControlsLayout(screenWidth(this), screenHeight(this));
-    const boardTop = this.rotationAvailable() ? controls.boardTop : HUD_HEIGHT;
-    this.rotationControls.list.forEach((child, i) => {
-      const point = i === 0 ? controls.left : controls.right;
-      (child as Phaser.GameObjects.Container).setPosition(point.x, point.y);
-    });
-    this.rotationControls.setVisible(this.rotationAvailable() && !this.view.solved && this.sacrificePrompt === null);
+    const boardTop = HUD_HEIGHT;
     const boardHeight = Math.max(MIN_BOARD, screenHeight(this) - boardTop - HAND_HEIGHT - this.introSpace());
     this.layout = computeLayout({ count: this.view.tiles.length, width: w, height: boardHeight });
     this.originX = left + (w - this.layout.width * this.layout.scale) / 2;
@@ -1861,8 +1832,9 @@ export class BoardScene extends Phaser.Scene {
     };
   }
 
+  /** Knappen vises først når spilleren har tjent sitt første glimt; opptjeningen endres aldri midt i et brett. */
   private speilglimtEligible(): boolean {
-    return this.modeKind === 'campaign' && !this.devPreview && canUseSpeilglimt(this.levelId);
+    return this.modeKind === 'campaign' && !this.devPreview && canUseSpeilglimt(this.levelId) && earnedSpeilglimt(services(this).store.data) > 0;
   }
 
   private speilglimtBlocked(): boolean {
@@ -1873,7 +1845,7 @@ export class BoardScene extends Phaser.Scene {
   }
 
   private speilglimtHelp(quote: SessionHint): SpeilglimtInstruction {
-    return speilglimtInstruction(quote.move, this.view.tiles, this.rotationAvailable(), this.level.rules.segmentLength !== undefined);
+    return speilglimtInstruction(quote.move, this.view.tiles, this.level.rules.segmentLength !== undefined);
   }
 
   private clearSpeilglimt(forget = true): void {
@@ -1929,16 +1901,12 @@ export class BoardScene extends Phaser.Scene {
     if (presentation.glyph !== null && points.length > 0) {
       const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
       const above = Math.min(...points.map((point) => point.y)) - size / 2 - 22;
-      // Over raden kan merket havne bak «Hele brettet»-knappene; da legges det under.
-      const limit = (this.rotationAvailable() ? rotationControlsLayout(screenWidth(this), screenHeight(this)).boardTop : HUD_HEIGHT) + 16;
+      // Over raden kan merket havne bak toppfeltet; da legges det under.
+      const limit = HUD_HEIGHT + 16;
       const y = above >= limit ? above : Math.max(...points.map((point) => point.y)) + size / 2 + 22;
       graphics.fillStyle(COLORS.panel, 1).fillCircle(x, y, 15);
       graphics.lineStyle(2, COLORS.ink, 1).strokeCircle(x, y, 15);
       parts.push(makeLabel(this, x, y, presentation.glyph, { size: 18, color: COLORS.ink, bold: true }));
-    }
-    if (presentation.wholeBoard !== null) {
-      const button = this.rotationControls.list[presentation.wholeBoard === 'left' ? 0 : 1] as Phaser.GameObjects.Container | undefined;
-      if (button !== undefined) ring(button.x, button.y, button.width, button.height, RADIUS.button);
     }
     if (presentation.gap !== null) {
       const gap = this.layout.gaps.find((point) => point.at === presentation.gap);

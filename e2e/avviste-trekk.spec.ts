@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import type Phaser from 'phaser';
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
-import { hook, pauseAnimationClock } from './helpers';
+import { drag, hook, pauseAnimationClock, rotateSegment, rotateWhole } from './helpers';
 import { startJourney } from './menu-navigation';
 
+type Move = { type: 'swap'; a: number; b: number } | { type: 'rotate'; from: number; to: number; dir: 'left' | 'right' } | { type: 'mirror' | 'insertWild' | 'remove' };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: { id: string; solution: Move[] }[] };
 type BoardWindow = Window & { rejectScene: Phaser.Scene };
 
 const enter = async (page: Page, id: string): Promise<void> => {
@@ -89,25 +92,11 @@ test('lang feiltekst ved kanten holder seg på skjermen', async ({ page }) => {
   expect(box?.right).toBeLessThanOrEqual(360);
 });
 
-test('brett med lås viser ikke «Hele brettet»', async ({ page }) => {
-  await enter(page, 'w4-02');
-  expect((await hook(page).view()).tiles.some((tile) => tile.locked)).toBe(true);
-  expect(await page.evaluate(() => {
-    const scene = (window as unknown as BoardWindow).rejectScene;
-    return (scene.children.getByName('rotation-controls') as Phaser.GameObjects.Container).visible;
-  })).toBe(false);
-});
-
 test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) => {
   await enter(page, 'w2-07');
   const h = hook(page);
   const press = async (which: 0 | 1): Promise<void> => {
-    const at = await page.evaluate((i) => {
-      const controls = (window as unknown as BoardWindow).rejectScene.children.getByName('rotation-controls') as Phaser.GameObjects.Container;
-      const button = controls.list[i] as Phaser.GameObjects.Container;
-      return { x: button.x, y: button.y };
-    }, which);
-    await page.mouse.click(at.x, at.y);
+    await rotateWhole(page, which === 0 ? 'left' : 'right');
     await h.waitIdle();
   };
   const title = (): Promise<string | undefined> => page.evaluate(() => {
@@ -116,9 +105,20 @@ test('banneret oppdaterer årsaken når siste trekk brukes', async ({ page }) =>
       .filter((o) => o.type === 'Text').map((o) => (o as Phaser.GameObjects.Text).text);
     return texts.find((text) => text === 'Tom for trekk' || text.endsWith('ikke nok'));
   });
-  // Fram og tilbake gir samme brett med færre trekk igjen.
-  while ((await h.view()).budgetLeft > 1) await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  // Fram og tilbake gir samme brett med færre trekk igjen, til det akkurat kan løses.
+  while ((await h.view()).budgetLeft > 2) await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  await press(0);
   await expect.poll(title).toBe('Ett trekk er ikke nok');
-  await press((await h.view()).movesUsed % 2 === 0 ? 0 : 1);
+  await page.keyboard.press('z');
+  await h.waitIdle();
+  await expect.poll(title).toBeUndefined();
+  const first = campaign.levels.find((level) => level.id === 'w2-07')?.solution[0];
+  if (first?.type === 'swap') await drag(page, await h.slot(first.a), await h.slot(first.b));
+  else if (first?.type === 'rotate') await rotateSegment(page, first.from, first.to, first.dir);
+  else throw new Error('Ventet bytte eller rotasjon');
+  await h.waitIdle();
+  expect((await h.view()).budgetLeft).toBe(1);
+  expect(await title()).toBeUndefined();
+  await press(0);
   await expect.poll(title).toBe('Tom for trekk');
 });

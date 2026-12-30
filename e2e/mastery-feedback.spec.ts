@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import type Phaser from 'phaser';
 import { expect, test, type Page } from '@playwright/test';
@@ -5,6 +6,7 @@ import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { drag, hook } from './helpers';
 import { waitForSceneFrame } from './menu-navigation';
 
+type LevelRecord = { id: string; solution: ({ type: 'swap'; a: number; b: number } | { type: 'rotate' | 'mirror' | 'insertWild' | 'remove' })[] };
 type FeedbackWindow = Window & { feedbackScene: Phaser.Scene };
 const texts = (page: Page): Promise<Array<{ text: string; x: number; y: number }>> => page.evaluate(() => {
   const walk = (objects: Phaser.GameObjects.GameObject[]): Array<{ text: string; x: number; y: number }> => objects.flatMap(object => {
@@ -57,12 +59,26 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
   const directory = `/tmp/palintris-mastery-feedback-${process.env['PALINTRIS_CAPTURE_PHASE'] ?? 'after'}`;
   await mkdir(directory, { recursive: true });
   await page.screenshot({ path: `${directory}/legacy-result-${viewport.width}.png`, scale: 'css' });
-  expect((await texts(page)).map(entry => entry.text).filter(text => text.includes('sterke forsøk'))).toEqual([]);
+  expect((await texts(page)).map(entry => entry.text).filter(text => /sterkt?e? forsøk/i.test(text))).toEqual([]);
   await clickLabel(page, 'Neste speil  →');
   await page.waitForFunction(() => window.__palintris?.levelId === 'w2-01');
 });
 
-test('ny spiller ser fortsatt opptjeningen mot mestringsprøven', async ({ page }) => {
+test('første seier nevner verken Speilglimt eller sterke forsøk; det kommer når ett gjenstår', async ({ page }) => {
   await enter(page, false);
-  expect((await texts(page)).map(entry => entry.text)).toContain('1/3 sterke forsøk mot mestringsprøven');
+  const early = (await texts(page)).map(entry => entry.text);
+  expect(early.filter(text => /glimt|sterkt?e? forsøk/i.test(text))).toEqual([]);
+  await clickLabel(page, 'Neste speil  →');
+  await page.waitForFunction(() => window.__palintris?.levelId === 'w1-02');
+  await hook(page).waitIdle();
+  expect((await texts(page)).map(entry => entry.text).filter(text => text.includes('glimt'))).toEqual([]);
+  const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: LevelRecord[] };
+  const level = campaign.levels.find(entry => entry.id === 'w1-02');
+  if (level === undefined) throw new Error('w1-02');
+  for (const move of level.solution) {
+    if (move.type !== 'swap') throw new Error('Ventet bytte');
+    await hook(page).waitIdle();
+    await drag(page, await hook(page).slot(move.a), await hook(page).slot(move.b));
+  }
+  await expect.poll(async () => (await texts(page)).map(entry => entry.text)).toContain('Ett sterkt forsøk til åpner mestringsprøven');
 });
