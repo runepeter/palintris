@@ -3,6 +3,7 @@ import { screenWidth, screenHeight } from './viewport';
 import { makeBackdrop } from './art';
 import Phaser from 'phaser';
 import { campaignProgress } from '../core/storage';
+import { FAST_LENGDE_LEVELS } from '../game/modes/fastlengde';
 import { earnedSpeilglimt, speilglimtBalance } from '../game/tools';
 import { placeResultRows, RESULT_FRAME_WIDTH, resultFrame, type ResultRow } from './resultLayout';
 import { speilglimtResultLine } from './speilglimtPresentation';
@@ -330,7 +331,7 @@ export class ResultScene extends Phaser.Scene {
 
   private resultEyebrow(world: number): string {
     if (this.mode === 'sticky') return `STICKY  ·  PRØVEBRETT ${this.levelId.slice(-2)}/03`;
-    if (this.mode === 'fastlengde') return `FAST LENGDE  ·  PRØVEBRETT ${this.levelId.slice(-2)}/10`;
+    if (this.mode === 'fastlengde') return `FAST LENGDE  ·  PRØVEBRETT ${this.levelId.slice(-2)}/${FAST_LENGDE_LEVELS.length}`;
     if (this.mode === 'daily') return 'DAGENS SPEIL ER ÅPNET';
     if (this.mode === 'free') return `FRI SPILLING  ·  VERDEN ${world}`;
     const trial = journeyTrial(this.levelId);

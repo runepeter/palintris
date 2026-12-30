@@ -3,7 +3,8 @@ import { SaveStore } from '../game/saveStore';
 import { CampaignMode } from '../game/modes/campaign';
 import type { ModeLevel } from '../game/modes/types';
 import { BoardSession, type SessionReject, type SessionView, type SolverPort } from '../game/session';
-import type { OpName } from '../core/rules';
+import type { OpName, Rules } from '../core/rules';
+import { fixedToolName } from '../game/operations';
 import { moveFeedback, type MoveFeedback } from '../game/feedback';
 
 /** Ett bytt-brett for å lære grepet, ett med ekte valg, så roter og speil. */
@@ -15,6 +16,12 @@ const GRIPS: readonly (readonly [OpName, string])[] = [
   ['rotate', 'Ta hver ende og skyv til siden for å rotere'],
   ['swap', 'Ta en stein og slipp den over naboen'],
 ];
+
+const gripFor = (rules: Rules): string => {
+  const fixed = fixedToolName(rules);
+  if (fixed !== null) return `${fixed}: ta to steiner og ${rules.allowedOps.has('mirror') ? 'vri som et ratt' : 'skyv til siden'}`;
+  return GRIPS.find(([op]) => rules.allowedOps.has(op))?.[1] ?? '';
+};
 
 const REJECTED: Readonly<Record<SessionReject, string>> = {
   notAllowed: 'Det verktøyet finnes ikke på dette brettet',
@@ -137,7 +144,7 @@ export class QuestGame {
     const id = QUEST_LEVELS[this.index] ?? QUEST_LEVELS[0];
     const level = this.mode.load(id);
     if (level === null) throw new Error(`Mangler brettet ${id}`);
-    this.message = GRIPS.find(([op]) => level.rules.allowedOps.has(op))?.[1] ?? '';
+    this.message = gripFor(level.rules);
     const session = new BoardSession({
       rules: level.rules,
       tiles: level.tiles,

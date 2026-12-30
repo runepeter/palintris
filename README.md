@@ -21,6 +21,8 @@ et trekkbudsjett.
 
 Hele rekken skal være lik fra begge ender. Bytt nabobrikker ved å dra eller trykke på begge.
 Hold og dra over flere brikker for å velge et utsnitt når rotasjon eller speiling er tillatt.
+Noen brett har **fast lengde**, for eksempel «Speil 4» eller «Roter 3». Da virker ett verktøy på nøyaktig så mange
+brikker: trykk på brettet, dra rammen dit den skal, og velg retning eller speiling. Nabobytte finnes ikke der.
 Tillatte verktøy vises på brettet, og «?» øverst til høyre viser en kort hjelp for dem.
 Angre og Nullstill lar deg prøve igjen i de vanlige modusene; Meny avslutter brettet.
 **Speilglimt** i kampanjen: ett glimt per tre ulike løste brett (maks 30). Et glimt viser neste trekk på en
@@ -31,6 +33,7 @@ I Speilekspedisjonen er trekk bindende. Meny og omlasting bevarer forsøket;
 På tastatur: piltaster flytter markøren, mellomrom velger, og neste pil bytter med naboen.
 Shift + pil velger utsnitt; Q/E roterer og W speiler. Z angrer, R tilbakestiller,
 J setter inn joker og X fjerner en brikke når verktøyet er tilgjengelig.
+Med fast lengde flytter pilene rammen, og Shift + pil flytter bare markøren, for J og X.
 H viser hjelp for brettet, og G bruker Speilglimt der det finnes.
 Enter eller mellomrom trykker hovedknappen i menyen og på resultatskjermen, og Enter eller Escape lukker hjelpen.
 
@@ -87,6 +90,9 @@ Filen genereres fra oppskriftene i `src/content/recipes.ts` via:
 ```bash
 npm run build:campaign
 ```
+
+Et nivå eller en oppskrift får fast lengde med `segmentLength`. `makeRules` avviser lengden sammen med Bytt, eller med
+både Roter og Speil. Prøvebrett med fast lengde åpnes lokalt på `/?mode=fastlengde`.
 
 En ny `contentVersion` bumpes i `recipes.ts` når nivåformatet eller genereringen
 endres, slik at gamle lagrede fremskritt ikke blandes med nytt innhold.

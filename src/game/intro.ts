@@ -1,4 +1,5 @@
 import type { Command } from '../core/commands';
+import { fixedTool, type Rules } from '../core/rules';
 
 export type IntroMechanic = 'swap' | 'rotate' | 'mirror' | 'locked' | 'wild' | 'remove';
 
@@ -41,7 +42,33 @@ export const INTROS: readonly IntroSpec[] = [
   { id: 'journey-center-01', mechanic: 'swap', title: 'Din midtbrikke', text: 'Alle speil teller. Få et ekstra merke med akkurat den merkede brikken i midten.', compactText: 'Alle speil teller. Merket brikke i midten gir bonus.', gesture: 'drag' },
 ];
 
-export const introFor = (levelId: string): IntroSpec | null => INTROS.find((s) => s.id === levelId) ?? null;
+/** Skiller introen for fast lengde fra den for fritt utsnitt på samme nivå: å ha sett den ene er ikke å kunne den andre. */
+export const FIXED_SEEN_SUFFIX = '-fast';
+
+const NUMBER_WORDS: Readonly<Record<number, string>> = { 3: 'tre', 4: 'fire', 5: 'fem', 6: 'seks', 7: 'sju', 8: 'åtte' };
+
+/** Introen for et verktøy med fast lengde. Null når utsnittet er fritt eller ikke finnes. */
+export const fixedIntro = (id: string, rules: Pick<Rules, 'allowedOps' | 'segmentLength'>): IntroSpec | null => {
+  const fixed = fixedTool(rules);
+  if (fixed === null) return null;
+  const mirror = fixed.tool === 'mirror';
+  const choice = mirror ? '⇋' : '⟲ eller ⟳';
+  return {
+    id,
+    mechanic: fixed.tool,
+    title: `${mirror ? 'Speil' : 'Roter'} nøyaktig ${NUMBER_WORDS[fixed.length] ?? fixed.length}`,
+    text: `Like brikker skal stå rett overfor hverandre.\nTrykk, dra rammen og velg ${choice}.`,
+    compactText: `Like brikker overfor hverandre. Dra, velg ${choice}.`,
+    gesture: 'drag',
+  };
+};
+
+/** Med brettets regler får Roter- og Speil-introene teksten som passer når lengden er fast. */
+export const introFor = (levelId: string, rules?: Pick<Rules, 'allowedOps' | 'segmentLength'>): IntroSpec | null => {
+  const spec = INTROS.find((s) => s.id === levelId) ?? null;
+  if (spec === null || rules === undefined || (spec.mechanic !== 'rotate' && spec.mechanic !== 'mirror')) return spec;
+  return fixedIntro(`${levelId}${FIXED_SEEN_SUFFIX}`, rules) ?? spec;
+};
 
 /** Sant når kommandoen er den mekanikken introen viser. Låste brikker læres av å prøve, så der teller alt. */
 export const introSatisfiedBy = (spec: IntroSpec, cmd: Command): boolean => {

@@ -188,3 +188,29 @@ it('avbrudd slipper alt uten trekk, også når hånden åpnes etterpå', () => {
   expect(g.selection).toBeNull();
   expect(g.preview).toBeNull();
 });
+
+describe('fast lengde', () => {
+  const fixed = (length: number): BoardGestures =>
+    new BoardGestures({ count: () => COUNT, allowed: () => new Set<OpName>(['mirror']), segmentLength: () => length });
+
+  it('ett trykk velger utsnittet rundt steinen, og nytt trykk flytter det', () => {
+    const g = fixed(4);
+    expect(tap(g, 0)).toBeNull();
+    expect(g.selection).toEqual({ from: 0, to: 3 });
+    expect(tap(g, 6)).toBeNull();
+    expect(g.selection).toEqual({ from: 3, to: 6 });
+    expect(g.act('mirror')).toEqual({ type: 'mirror', from: 3, to: 6 });
+  });
+
+  it('to hender gir alltid riktig lengde, og nøyaktig utsnittet når de tar endene', () => {
+    for (const length of [3, 4, 5]) for (let a = 0; a < COUNT; a++) for (let b = a + 1; b < COUNT; b++) {
+      const g = fixed(length);
+      g.grab('left', a, at(a));
+      g.grab('right', b, at(b));
+      const p = g.preview;
+      if (p === null) throw new Error('mangler forhåndsvisning');
+      expect(p.to - p.from + 1).toBe(length);
+      if (b - a + 1 === length) expect(p).toMatchObject({ from: a, to: b });
+    }
+  });
+});

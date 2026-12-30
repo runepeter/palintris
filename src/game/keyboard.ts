@@ -67,6 +67,11 @@ export class KeyboardController {
   handle(evt: KeyEvt): KeyIntent[] {
     const d = step(evt.code);
     const length = this.env.segmentLength?.();
+    if (length !== undefined && d !== 0 && evt.shift) {
+      // Rammen starter ved markøren, som dermed ikke når de siste brikkene. Shift flytter markøren alene, for J og X.
+      this.state = { ...this.state, cursor: this.clamp(this.state.cursor + d) };
+      return [];
+    }
     if (length !== undefined && (d !== 0 || evt.code === 'Space')) return this.moveFrame(d, length);
     if (d !== 0) return evt.shift ? this.extend(d) : this.move(d);
     switch (evt.code) {
