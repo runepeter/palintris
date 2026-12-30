@@ -1,4 +1,4 @@
-import { WORLD_RECIPES } from '../content/recipes';
+import { levelRecipe, WORLD_RECIPES } from '../content/recipes';
 import type { Level, Recipe } from '../core/level';
 import { makeLevel } from '../core/level';
 import type { Rng } from '../core/rng';
@@ -72,11 +72,17 @@ export class BlitzClock {
   }
 }
 
-/** Korte brett fra de tre første verdenene, med løsertak som tåler å kjøre i nettleseren. */
-export const BLITZ_RECIPES: readonly Recipe[] = WORLD_RECIPES.slice(0, 3).map((r) => ({
-  ...r,
-  lengthRange: [4, 7] as const,
+/**
+ * Korte brett fra de tre første verdenene, med løsertak som tåler å kjøre i nettleseren. Verktøyene er de
+ * samme som i kampanjen, men kvalitetskravene er utelatt: under tidspress er det greit å pare utenfra og inn.
+ */
+export const BLITZ_RECIPES: readonly Recipe[] = WORLD_RECIPES.slice(0, 3).map((world, i) => ({
+  ...levelRecipe(world, 1),
+  lengthRange: i === 0 ? [4, 7] : [5, 7],
+  movesRange: i === 0 ? [1, 3] : [2, 3],
   solverStates: 50000,
+  needs: [],
+  resistsOutsideIn: false,
 }));
 
 const BLITZ_ATTEMPTS = 40;

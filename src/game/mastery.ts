@@ -1,4 +1,5 @@
 import { CAMPAIGN, getCampaignLevel } from '../content/campaign';
+import { legacyTarget } from '../content/legacyTargets';
 import type { Level } from '../core/level';
 import { introductionsSolved, isWorldMastered, isWorldUnlocked, levelId, parseLevelId } from '../core/progression';
 import { campaignProgress, starMap, type FirstAttempt, type SaveData } from '../core/storage';
@@ -12,14 +13,21 @@ export const familyFor = (id: string): Family | null => {
 };
 
 export const classify = (attempt: FirstAttempt, level: Level): 'strong' | 'ordinary' | 'struggling' => {
-  if (attempt.assisted === true || attempt.contentVersion !== level.contentVersion) return 'ordinary';
+  // Et førsteforsøk fra en tidligere kampanje teller fortsatt, målt mot brettet det ble spilt på.
+  const current = attempt.contentVersion === level.contentVersion;
+  const target = current ? level.target : legacyTarget(attempt.contentVersion, attempt.levelId);
+  if (attempt.assisted === true || target === undefined) return 'ordinary';
   const end = attempt.end;
   if (end === undefined) return 'ordinary';
   if ((end.reason === 'reset' || end.reason === 'exhausted') && attempt.movesMade > 0) return 'struggling';
-  if (end.reason !== 'solved' || !level.targetExact || attempt.undoCount > 0) return 'ordinary';
-  return end.movesUsed <= level.target ||
-    (end.movesUsed === level.target + 1 && attempt.activeMs <= 15000 * Math.max(1, level.target)) ? 'strong' : 'ordinary';
+  if (end.reason !== 'solved' || (current && !level.targetExact) || attempt.undoCount > 0) return 'ordinary';
+  return end.movesUsed <= target ||
+    (end.movesUsed === target + 1 && attempt.activeMs <= 15000 * Math.max(1, target)) ? 'strong' : 'ordinary';
 };
+
+/** Forsøket gjelder et brett som siden er byttet ut, og spilleren har ikke løst nivået. Da får det nye brettet et eget førsteforsøk. */
+export const isReplacedAttempt = (attempt: FirstAttempt, level: Level, stars: number): boolean =>
+  stars <= 0 && attempt.contentVersion < level.contentVersion;
 
 export type AttemptReason = 'target' | 'nearTarget' | 'slow' | 'overTarget' | 'undo' | 'assisted';
 export interface AttemptFeedback { readonly strong: boolean; readonly reason: AttemptReason }
@@ -54,7 +62,11 @@ export const masteryProgressCount = (data: SaveData, world: number): number | nu
   const family = FAMILIES[world - 1];
   if (family === undefined) return null;
   const attempts = campaignProgress(data).firstAttempts;
-  const completed = Object.values(attempts).filter((a) => a.end !== undefined && familyFor(a.levelId) === family);
+  const replaced = (a: FirstAttempt): boolean => {
+    const level = getCampaignLevel(a.levelId);
+    return level !== undefined && isReplacedAttempt(a, level, data.stars[a.levelId]?.stars ?? 0);
+  };
+  const completed = Object.values(attempts).filter((a) => a.end !== undefined && familyFor(a.levelId) === family && !replaced(a));
   const possible = completed.map((a) => {
     const level = getCampaignLevel(a.levelId);
     return { ordinal: a.ordinal, strong: level !== undefined && classify(a, level) === 'strong' };
@@ -63,7 +75,7 @@ export const masteryProgressCount = (data: SaveData, world: number): number | nu
   for (const level of CAMPAIGN.levels) {
     if (familyFor(level.id) !== family || !level.targetExact || (data.stars[level.id]?.stars ?? 0) > 0) continue;
     const attempt = attempts[level.id];
-    if (attempt === undefined) {
+    if (attempt === undefined || replaced(attempt)) {
       possible.push({ ordinal: ++ordinal, strong: true });
     } else if (attempt.assisted !== true && attempt.end === undefined && attempt.movesMade === 0 && attempt.undoCount === 0 && attempt.contentVersion === level.contentVersion) {
       // Ny inngang avslutter delvis spilte forsøk; nulltrekksforsøk beholder derimot ordinalen.

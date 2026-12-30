@@ -105,7 +105,7 @@ describe('introbrett', () => {
       const learned = new Set([...campaignIntros.slice(0, i + 1).map((s) => s.mechanic), ...(intro.alsoTeaches ?? [])]);
       const ops = level.allowedOps.filter((op) => [...learned].some((m) => OP_FOR[m] === op));
       const hand = { wild: learned.has('wild') ? level.hand.wild : 0, remove: learned.has('remove') ? level.hand.remove : 0 };
-      const result = solve({ rules: makeRules(ops), tiles: level.tiles, hand, maxMoves: level.budget, limits: { states: 300_000 } });
+      const result = solve({ rules: makeRules(ops, level.segmentLength), tiles: level.tiles, hand, maxMoves: level.budget, limits: { states: 300_000 } });
       expect(result.status, intro.id).toBe('solved');
     }
   });

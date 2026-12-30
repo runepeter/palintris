@@ -140,10 +140,10 @@ test('Fjern tar brikken fingeren grep, ikke rammens første', async ({ page }) =
 
 test('kampanjen lærer bort rammen også for den som kan fritt utsnitt, og bare én gang', async ({ page }) => {
   // Testen gir w2-01 og w2-02 et brett med fast lengde, uavhengig av hva kampanjen inneholder.
-  const data = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: { id: string }[] };
+  const data = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: { id: string }[] };
   const levels = data.levels.map((level) => level.id !== 'w2-01' && level.id !== 'w2-02' ? level
     : { ...level, tiles: tilesFromString('FABCABF'), allowedOps: ['rotate'], segmentLength: 3, target: 2, budget: 6 });
-  await page.route('**/campaign.v1.json*', (route) =>
+  await page.route('**/campaign.v2.json*', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ ...data, levels })}` }));
   await page.addInitScript(({ key, value }) => { if (localStorage.getItem(key) === null) localStorage.setItem(key, value); },
     { key: SAVE_KEY, value: JSON.stringify({ ...defaultSave(), introsSeen: ['w1-01', 'w2-01'] }) });

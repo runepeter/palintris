@@ -14,13 +14,13 @@ test('blindvei ved tomt budsjett viser banner; angre fjerner den', async ({ page
   const start = await h.view();
   expect(start.budgetLeft).toBeGreaterThan(0);
 
-  // Å bytte C og B på plass 3-4 fram og tilbake bruker opp budsjettet uten å løse brettet. Løseren merker
+  // Å bytte A og D på plass 1-2 fram og tilbake bruker opp budsjettet uten å løse brettet. Løseren merker
   // brettet som blindvei så snart gjenværende budsjett er for lite til korteste løsning,
   // altså gjerne før budgetLeft faktisk når 0 — sløyfa stopper derfor på banneret.
   let view = start;
   while (!(await h.bannerVisible()) && view.budgetLeft > 0) {
-    const a = await h.slot(3);
-    const b = await h.slot(4);
+    const a = await h.slot(1);
+    const b = await h.slot(2);
     await drag(page, a, b);
     await h.waitIdle();
     view = await h.view();
@@ -29,8 +29,8 @@ test('blindvei ved tomt budsjett viser banner; angre fjerner den', async ({ page
   expect(await h.bannerVisible()).toBe(true);
 
   const movesBefore = view.movesUsed;
-  const a = await h.slot(3);
-  const b = await h.slot(4);
+  const a = await h.slot(1);
+  const b = await h.slot(2);
   await drag(page, a, b);
   await h.waitIdle();
   expect((await h.view()).movesUsed).toBe(movesBefore);

@@ -9,7 +9,7 @@ import { drag, hook } from './helpers';
 import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 type GlimtWindow = Window & { glimtScene: Phaser.Scene };
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const labels = (page: Page): Promise<Array<{ text: string; x: number; y: number; hitWidth: number; hitHeight: number }>> => page.evaluate(() => {
   const walk = (objects: Phaser.GameObjects.GameObject[]): Array<{ text: string; x: number; y: number; hitWidth: number; hitHeight: number }> => objects.flatMap(object => {
     if ('visible' in object && object.visible === false) return [];
@@ -168,7 +168,7 @@ test('reset på urørt brett beholder betalt glimt; et ekte trekk fjerner marker
 });
 
 const w5Stars = [...[1, 2, 3, 4].flatMap(world => levelIds(world, 12)), 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
-const allIntros = ['w1-01', 'w2-01', 'w3-01', 'w4-01', 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
+const allIntros = ['w1-01', 'w2-01', 'w2-01-fast', 'w3-01', 'w3-01-fast', 'w4-01', 'w5-01', 'w5-02', 'journey-quota-01', 'journey-center-01'];
 
 test('hånd med joker og fjern har lesbar glimtknapp og hint ved 360x500', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 500 });

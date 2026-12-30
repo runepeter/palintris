@@ -4,7 +4,7 @@ import { hook } from './helpers';
 test.use({ deviceScaleFactor: 2 });
 
 test('Retina bruker fysisk oppløsning og beholder treffpunkter etter resize', async ({ page }) => {
-  await page.goto('/?level=w3-02');
+  await page.goto('/?level=w1-10');
   const h = hook(page);
   await page.waitForFunction(() => window.__palintris !== undefined);
   await h.dismissIntro();

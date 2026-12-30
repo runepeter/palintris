@@ -1,3 +1,4 @@
+import { hasRealChoice, outsideInMoves, patternKey } from './boardQuality';
 import type { MoveCommand } from './commands';
 import type { Candidate } from './generator';
 import { generateCandidate } from './generator';
@@ -21,6 +22,12 @@ export interface Recipe {
   readonly lockedRange: readonly [number, number];
   readonly scrambleRange: readonly [number, number];
   readonly solverStates: number;
+  /** Mekanikkene målet ikke kan nås uten. */
+  readonly needs?: readonly Mechanic[];
+  /** Avvis brett der oppskriften «utenfra og inn» når målet. */
+  readonly resistsOutsideIn?: boolean;
+  /** Avvis brett der første trekk ikke er et valg. Se hasRealChoice. */
+  readonly realChoice?: boolean;
 }
 
 export interface Level {
@@ -41,10 +48,15 @@ export interface Level {
 
 export type IntroOf = OpName | 'locked';
 
+/** 'hand' betyr minst én av joker og Fjern. */
+export type Mechanic = IntroOf | 'hand';
+
 export interface MakeLevelOptions {
   readonly id: string;
   readonly contentVersion: number;
   readonly previousKeys?: readonly string[];
+  /** Mønstre fra patternKey som er brukt før: samme gåte med andre farger eller speilvendt avvises. */
+  readonly previousPatterns?: ReadonlySet<string>;
   readonly introOf?: IntroOf;
   readonly attempts?: number;
   /** Forkast kandidater der løseren gir opp, slik at målet alltid er ekte minimum. */
@@ -56,14 +68,14 @@ export const levelSeed = (contentVersion: number, id: string): number =>
 
 export const rulesFor = (level: Pick<Level, 'allowedOps' | 'segmentLength'>): Rules => makeRules(level.allowedOps, level.segmentLength);
 
-const passesIntro = (
-  introOf: IntroOf,
+const needsMechanic = (
+  mechanic: Mechanic,
   c: Candidate,
   recipe: Recipe,
   target: number,
   targetExact: boolean
 ): boolean => {
-  if (introOf === 'locked') {
+  if (mechanic === 'locked') {
     if (!targetExact || !c.tiles.some((t) => t.locked)) return false;
     const unlocked = c.tiles.map((t) => ({ ...t, locked: false }));
     const res = solve({
@@ -77,7 +89,8 @@ const passesIntro = (
   }
   // Mekanikken må trengs for å nå mål (tre stjerner). Innen hele budsjettet er kravet
   // ikke oppfyllbart: swap alene når enhver permutasjon på korte brett innen mål + slakk.
-  const without = recipe.allowedOps.filter((op) => op !== introOf);
+  const without = recipe.allowedOps.filter((op) =>
+    mechanic === 'hand' ? op !== 'insertWild' && op !== 'remove' : op !== mechanic);
   const res = solve({
     rules: makeRules(without, recipe.segmentLength),
     tiles: c.tiles,
@@ -99,6 +112,7 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
   const seed = levelSeed(opts.contentVersion, opts.id);
   const previous = new Set(opts.previousKeys ?? []);
   const rules = rulesFor(recipe);
+  const needs: readonly Mechanic[] = [...(opts.introOf === undefined ? [] : [opts.introOf]), ...(recipe.needs ?? [])];
   const [minMoves, maxMoves] = recipe.movesRange;
   const attempts = opts.attempts ?? 60;
 
@@ -116,6 +130,7 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
     const c = generateCandidate(spec, rng);
     if (c === null) continue;
     if (previous.has(symbolKey(c.tiles))) continue;
+    if (opts.previousPatterns?.has(patternKey(c.tiles)) === true) continue;
 
     const res = solve({ rules, tiles: c.tiles, hand: c.hand, maxMoves, limits: { states: recipe.solverStates } });
     let target: number;
@@ -133,7 +148,9 @@ export const makeLevel = (recipe: Recipe, opts: MakeLevelOptions): Level | null 
       continue;
     }
     const budget = target + recipe.slack;
-    if (opts.introOf !== undefined && !passesIntro(opts.introOf, c, recipe, target, targetExact)) continue;
+    if (!needs.every((mechanic) => needsMechanic(mechanic, c, recipe, target, targetExact))) continue;
+    if (recipe.resistsOutsideIn === true && outsideInMoves(rules, c.tiles, c.hand, target) !== null) continue;
+    if (recipe.realChoice === true && !hasRealChoice(rules, c.tiles, c.hand, target)) continue;
 
     return {
       id: opts.id,

@@ -74,7 +74,7 @@ Se [plan og plattformvalg](docs/quest-plan.md) og [test og utrulling](docs/quest
 - `src/core` – ren spillogikk uten Phaser: brikker, trekk, regler, løser, poengsum,
   lagring.
 - `src/content` – kampanjeoppskrifter og det bygde nivåsettet
-  (`campaign.v1.json`).
+  (`campaign.v2.json`).
 - `src/game` – modusspesifikk logikk (kampanje, daglig, blitz, fri spilling),
   gestikk-tolkning og brettsesjonen scenen kjører mot.
 - `src/theme` – farger, fonter og andre designtokens.
@@ -86,7 +86,7 @@ Se [plan og plattformvalg](docs/quest-plan.md) og [test og utrulling](docs/quest
 
 ## Innhold
 
-Kampanjen ligger ferdig bygget i `src/content/campaign.v1.json` (`contentVersion: 1`).
+Kampanjen ligger ferdig bygget i `src/content/campaign.v2.json` (`contentVersion: 2`).
 Filen genereres fra oppskriftene i `src/content/recipes.ts` via:
 
 ```bash
@@ -96,8 +96,15 @@ npm run build:campaign
 Et nivå eller en oppskrift får fast lengde med `segmentLength`. `makeRules` avviser lengden sammen med Bytt, eller med
 både Roter og Speil. Prøvebrett med fast lengde åpnes lokalt på `/?mode=fastlengde`.
 
-En ny `contentVersion` bumpes i `recipes.ts` når nivåformatet eller genereringen
-endres, slik at gamle lagrede fremskritt ikke blandes med nytt innhold.
+Byggeskriptet avviser brett som:
+
+- har samme mønster som et tidligere brett, også med andre farger eller speilvendt
+- når målet uten verdenens verktøy: Roter eller Speil fra verden 2, låsene i verden 4, joker eller Fjern i verden 5 og 6
+- når målet når spilleren bare parer brikkene utenfra og inn (fra verden 2, ikke introbrettene)
+
+Når kampanjebrettene endres, økes `CAMPAIGN_VERSION` i `recipes.ts`, og de gamle målene legges i
+`src/content/legacyTargets.ts`. Nivå-ID-ene er de samme, så stjerner, åpne verdener og sterke forsøk følger
+med spilleren. `CONTENT_VERSION` gjelder brettene som genereres mens man spiller, og er uavhengig av kampanjen.
 
 Dagens brett ligger i `src/content/daily.v2.json`: 182 brett, altså et halvt år før listen begynner på nytt.
 `npm run build:daily` lager listen og avviser brett som løses på målet utenfra og inn, eller ofte ved grådig spill.

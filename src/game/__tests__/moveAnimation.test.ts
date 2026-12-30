@@ -67,15 +67,17 @@ for (const width of [360, 667, 844]) {
   }
 }
 
-import { getCampaignLevel } from '../../content/campaign';
-import { rulesFor } from '../../core/level';
+import { makeRules } from '../../core/rules';
+import { tilesFromString } from '../../core/tiles';
 import { BoardSession } from '../session';
 import { solve } from '../../core/solver';
 
-for (const id of ['w2-01', 'w2-07']) for (const dir of ['left', 'right'] as const) {
-  it(`bruker ekte ${id}-ID-er og ett trekk ved hel ${dir}-rotasjon`, () => {
-    const level = getCampaignLevel(id)!;
-    const session = new BoardSession({ ...level, rules: rulesFor(level), solver: { solve: (request) => Promise.resolve(solve(request)), cancelAll: () => undefined }, onChange: () => undefined });
+const freeBoard = (symbols: string) => ({ tiles: tilesFromString(symbols), hand: { wild: 0, remove: 0 }, rules: makeRules(['swap', 'rotate']), target: 2, budget: 6 });
+
+for (const symbols of ['AABCB', 'AABCBC']) for (const dir of ['left', 'right'] as const) {
+  it(`beholder brikke-ID-ene og bruker ett trekk ved hel ${dir}-rotasjon av ${symbols}`, () => {
+    const level = freeBoard(symbols);
+    const session = new BoardSession({ ...level, solver: { solve: (request) => Promise.resolve(solve(request)), cancelAll: () => undefined }, onChange: () => undefined });
     const ids = level.tiles.map((tile) => tile.id);
     expect(session.dispatch({ type: 'rotate', from: 0, to: ids.length - 1, dir }).ok).toBe(true);
     expect(session.view().tiles.map((tile) => tile.id)).toEqual(dir === 'left' ? [...ids.slice(1), ids[0]] : [ids.at(-1), ...ids.slice(0, -1)]);
@@ -84,8 +86,8 @@ for (const id of ['w2-01', 'w2-07']) for (const dir of ['left', 'right'] as cons
   });
 }
 it('avviser helrotasjon atomisk når en brikke er låst', () => {
-  const level = getCampaignLevel('w2-07')!;
-  const session = new BoardSession({ ...level, tiles: level.tiles.map((tile, index) => ({ ...tile, locked: index === 2 })), rules: rulesFor(level), solver: { solve: (request) => Promise.resolve(solve(request)), cancelAll: () => undefined }, onChange: () => undefined });
+  const level = freeBoard('AABCBC');
+  const session = new BoardSession({ ...level, tiles: level.tiles.map((tile, index) => ({ ...tile, locked: index === 2 })), solver: { solve: (request) => Promise.resolve(solve(request)), cancelAll: () => undefined }, onChange: () => undefined });
   const before = session.view();
   expect(session.dispatch({ type: 'rotate', from: 0, to: level.tiles.length - 1, dir: 'left' })).toMatchObject({ ok: false, reason: 'segmentContainsLocked' });
   expect(session.view().tiles).toEqual(before.tiles);

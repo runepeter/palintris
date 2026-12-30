@@ -4,7 +4,7 @@ import { dismissIntroIfVisible, drag, hook } from './helpers';
 
 interface Level { id: string; tiles: { id: number }[]; hand: { remove: number } }
 
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const level = campaign.levels
   .filter((l) => l.id.startsWith('w5-'))
   .find((l) => l.tiles.length === 7 && l.hand.remove > 0);

@@ -1,4 +1,4 @@
-import { rampedRecipe, WORLD_RECIPES } from '../../content/recipes';
+import { levelRecipe, WORLD_RECIPES } from '../../content/recipes';
 import { makeLevel, rulesFor } from '../../core/level';
 import { WORLD_COUNT } from '../../core/progression';
 import type { Rng } from '../../core/rng';
@@ -58,7 +58,7 @@ export class FreeMode implements BoardMode {
 
     for (const ramp of FREE_RAMPS) {
       // Kampanjens tak er bygget offline; her går genereringen i spilltråden.
-      const recipe = { ...rampedRecipe(base, ramp), solverStates: CLIENT_SOLVER_STATES };
+      const recipe = { ...levelRecipe(base, ramp), solverStates: CLIENT_SOLVER_STATES };
       for (let i = 0; i < TRIES_PER_RAMP; i++) {
         const level = makeLevel(recipe, {
           id: `${levelId}#${randInt(this.rng, 0, 0xffffff)}`,

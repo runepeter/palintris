@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { test } from '@playwright/test';
 import { hook, pauseClock, rotateWhole } from './helpers';
@@ -11,12 +12,30 @@ import type Phaser from 'phaser';
 import { expect, type Page } from '@playwright/test';
 import { defaultSave, SAVE_KEY } from '../src/core/storage';
 import { startJourney } from './menu-navigation';
+import { tilesFromString } from '../src/core/tiles';
+
+/**
+ * Fritt utsnitt finnes bare i Speilekspedisjonen, etter et tilfeldig relikvievalg. Testen bytter derfor ut to
+ * kampanjebrett med frie, så animasjonen for hele rekken kan prøves med kjent lengde.
+ */
+const FREE_BOARDS: Readonly<Record<string, string>> = { 'w2-01': 'BACAC', 'w2-07': 'CDBDACB' };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: { id: string }[] };
+const useFreeBoards = async (page: Page): Promise<void> => {
+  const levels = campaign.levels.map((level) => {
+    const symbols = FREE_BOARDS[level.id];
+    return symbols === undefined ? level
+      : { ...level, segmentLength: undefined, tiles: tilesFromString(symbols), allowedOps: ['swap', 'rotate'], target: 2, budget: 6 };
+  });
+  await page.route('**/campaign.v2.json*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ ...campaign, levels })}` }));
+};
 
 const enterRotation = async (page: Page, id: string, learned = true, reduced = false, clear = true): Promise<void> => {
   const data = defaultSave();
   const stars = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [`w1-${String(i + 1).padStart(2, '0')}`, { stars: 3, contentVersion: 1 }]));
   for (let n = 1; n < Number(id.slice(3)); n++) stars[`w2-${String(n).padStart(2, '0')}`] = { stars: 3, contentVersion: 1 };
   await page.addInitScript(({ key, value }) => localStorage.setItem(key, value), { key: SAVE_KEY, value: JSON.stringify({ ...data, stars, introsSeen: learned ? ['w2-01'] : [], settings: { ...data.settings, reducedMotion: reduced, clearAnimations: clear } }) });
+  await useFreeBoards(page);
   await page.goto('/');
   await expect(page.getByRole('status')).toBeHidden();
   await page.evaluate(async () => {

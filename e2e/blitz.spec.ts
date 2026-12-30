@@ -69,7 +69,7 @@ test('et påbegynt dagsbrett får ikke forklaringen, for klokken går alt', asyn
   await start(page, 'daily');
   const h = hook(page);
   await h.dismissIntro();
-  await playFixed(page, 0, DAY_LENGTH);
+  await playFixed(page, 0, DAY_LENGTH - 1, 'mirror');
   await expect.poll(async () => (await h.view()).movesUsed).toBe(1);
   // Som en lagring fra før forklaringen fantes.
   await page.evaluate((key) => {

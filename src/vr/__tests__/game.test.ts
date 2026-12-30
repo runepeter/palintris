@@ -48,8 +48,8 @@ describe('QuestGame', () => {
       game.next();
     }
     expect(texts.get('w1-01')).toContain('naboen');
-    expect(texts.get('w2-01')).toContain('rotere');
-    expect(texts.get('w3-01')).toContain('speile');
+    expect(texts.get('w2-01')).toContain('Roter 3');
+    expect(texts.get('w3-01')).toContain('Speil 4');
   });
 
   it('roser bare trekk som gir nye par, og sier hvor nær spilleren er', () => {
@@ -58,12 +58,13 @@ describe('QuestGame', () => {
     expect(game.reward).toEqual({ pairs: [0, 1], solved: true });
     game.next();
     expect(game.reward).toBeNull();
-    // CACBB → CABCB → CABBC: først ved andre bytte får C maken sin ytterst.
+    // CACDA → CADCA → CDACA → DCACA: først ved tredje bytte står C overfor C.
     game.play({ type: 'swap', a: 2, b: 3 });
     expect(game.reward).toBeNull();
     expect(game.message).toBe('0 av 2 par lyser');
-    game.play({ type: 'swap', a: 3, b: 4 });
-    expect(game.reward).toEqual({ pairs: [0], solved: false });
+    game.play({ type: 'swap', a: 1, b: 2 });
+    game.play({ type: 'swap', a: 0, b: 1 });
+    expect(game.reward).toEqual({ pairs: [1], solved: false });
     expect(game.message).toBe('Bare ett par igjen!');
   });
 
@@ -82,7 +83,9 @@ describe('QuestGame', () => {
     game.play({ type: 'swap', a: 2, b: 3 });
     game.next();
     game.play({ type: 'swap', a: 2, b: 3 });
-    game.play({ type: 'swap', a: 3, b: 4 });
+    game.play({ type: 'swap', a: 1, b: 2 });
+    game.play({ type: 'swap', a: 0, b: 1 });
+    expect(game.reward).not.toBeNull();
     game.play({ type: 'swap', a: 0, b: 1 });
     expect(game.reward).toBeNull();
     game.play({ type: 'undo' });

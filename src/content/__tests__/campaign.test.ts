@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN, getCampaignLevel } from '../campaign';
-import { BUILD_ATTEMPTS, CONTENT_VERSION, INTRO_LEVELS, rampedRecipe, WORLD_RECIPES } from '../recipes';
+import { BUILD_ATTEMPTS, CAMPAIGN_VERSION, INTRO_LEVELS, levelRecipe, WORLD_RECIPES } from '../recipes';
+import { hasRealChoice, outsideInMoves, patternKey } from '../../core/boardQuality';
 import { validateSolution } from '../../core/generator';
 import { makeLevel, rulesFor } from '../../core/level';
 import { canBecomePalindrome, isPalindrome } from '../../core/palindrome';
 import { JOURNEY_TRIALS } from '../journeyTrials';
 import { levelId, LEVELS_PER_WORLD, WORLD_COUNT } from '../../core/progression';
-import { MAX_LENGTH, MIN_LENGTH } from '../../core/rules';
+import { fixedTool, makeRules, MAX_LENGTH, MIN_LENGTH } from '../../core/rules';
+import { solve } from '../../core/solver';
 import { symbolKey } from '../../core/tiles';
 
-describe('campaign.v1.json', () => {
+describe('campaign.v2.json', () => {
   it('har 90 nivåer i riktig rekkefølge', () => {
-    expect(CAMPAIGN.contentVersion).toBe(CONTENT_VERSION);
+    expect(CAMPAIGN.contentVersion).toBe(CAMPAIGN_VERSION);
     expect(CAMPAIGN.levels).toHaveLength(WORLD_COUNT * LEVELS_PER_WORLD);
     CAMPAIGN.levels.forEach((level, i) => {
       expect(level.id).toBe(levelId(Math.floor(i / LEVELS_PER_WORLD) + 1, (i % LEVELS_PER_WORLD) + 1));
@@ -35,10 +37,42 @@ describe('campaign.v1.json', () => {
     }
   });
 
-  it('ingen duplikater innen en verden', () => {
-    for (let world = 1; world <= WORLD_COUNT; world++) {
-      const keys = CAMPAIGN.levels.filter((l) => l.recipeId === `w${world}`).map((l) => symbolKey(l.tiles));
-      expect(new Set(keys).size).toBe(keys.length);
+  it('ingen gåte går igjen, heller ikke med andre farger eller speilvendt', () => {
+    expect(new Set(CAMPAIGN.levels.map((l) => patternKey(l.tiles))).size).toBe(CAMPAIGN.levels.length);
+  });
+
+  it('fra verden 2 har hvert brett ett verktøy med fast lengde, og målet kan ikke nås uten', () => {
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId !== 'w1')) {
+      const fixed = fixedTool(rulesFor(level));
+      expect(fixed, level.id).not.toBeNull();
+      const without = solve({ rules: makeRules(level.allowedOps.filter((op) => op !== fixed?.tool)), tiles: level.tiles, hand: level.hand,
+        maxMoves: level.target, limits: { states: 1_000_000 } });
+      expect(without.status, level.id).toBe('unreachableWithinBudget');
+    }
+  });
+
+  it('låsene i verden 4 og hånden i verden 5 og 6 trengs for målet', () => {
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId === 'w4')) {
+      const unlocked = solve({ rules: rulesFor(level), tiles: level.tiles.map((t) => ({ ...t, locked: false })), hand: level.hand,
+        maxMoves: level.target - 1, limits: { states: 1_000_000 } });
+      expect(unlocked.status, level.id).toBe('solved');
+    }
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId === 'w5' || l.recipeId === 'w6')) {
+      const without = solve({ rules: rulesFor(level), tiles: level.tiles, hand: { wild: 0, remove: 0 },
+        maxMoves: level.target, limits: { states: 1_000_000 } });
+      expect(without.status, level.id).toBe('unreachableWithinBudget');
+    }
+  });
+
+  it('å pare utenfra og inn når ikke målet fra verden 2, utenom introbrettene', () => {
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId !== 'w1' && INTRO_LEVELS[l.id] === undefined)) {
+      expect(outsideInMoves(rulesFor(level), level.tiles, level.hand, level.target), level.id).toBeNull();
+    }
+  });
+
+  it('fra verden 2 har første trekk et reelt valg, utenom introbrettene', () => {
+    for (const level of CAMPAIGN.levels.filter((l) => l.recipeId !== 'w1' && INTRO_LEVELS[l.id] === undefined)) {
+      expect(hasRealChoice(rulesFor(level), level.tiles, level.hand, level.target), level.id).toBe(true);
     }
   });
 
@@ -48,6 +82,14 @@ describe('campaign.v1.json', () => {
     }
     expect(getCampaignLevel('w4-01')?.tiles.some((t) => t.locked)).toBe(true);
     expect(getCampaignLevel('w5-01')?.solution.some((m) => m.type === 'insertWild')).toBe(true);
+  });
+
+  it('målet synker aldri innen en verden, så siste brett er blant de vanskeligste', () => {
+    for (let i = 1; i < CAMPAIGN.levels.length; i++) {
+      const [before, level] = [CAMPAIGN.levels[i - 1], CAMPAIGN.levels[i]];
+      if (before === undefined || level === undefined || before.recipeId !== level.recipeId) continue;
+      expect(level.target, level.id).toBeGreaterThanOrEqual(before.target);
+    }
   });
 
   it('mål stiger innen hver verden', () => {
@@ -72,20 +114,22 @@ describe('campaign.v1.json', () => {
     expect(validateSolution(rulesFor(level), level)).toBe(true);
   });
 
-  // Verden 6 utelates: nivåene der koster flere sekunder hver å regenerere.
-  it.each([1, 2, 3, 4, 5])('w%i-03 kan regenereres identisk fra oppskrift', (world) => {
+  it.each([1, 2, 3, 4, 5, 6])('w%i-03 kan regenereres identisk fra oppskrift', (world) => {
     const recipe = WORLD_RECIPES[world - 1];
+    const id = levelId(world, 3);
+    const expected = getCampaignLevel(id);
     expect(recipe).toBeDefined();
-    if (recipe === undefined) return;
-    const previousKeys = [1, 2].map((n) => symbolKey(getCampaignLevel(levelId(world, n))?.tiles ?? []));
-    const level = makeLevel(rampedRecipe(recipe, 3), {
-      id: levelId(world, 3),
-      contentVersion: CONTENT_VERSION,
-      previousKeys,
+    expect(expected).toBeDefined();
+    if (recipe === undefined || expected === undefined) return;
+    const before = CAMPAIGN.levels.slice(0, CAMPAIGN.levels.indexOf(expected));
+    const level = makeLevel(levelRecipe(recipe, 3), {
+      id,
+      contentVersion: CAMPAIGN_VERSION,
+      previousPatterns: new Set(before.map((l) => patternKey(l.tiles))),
       attempts: BUILD_ATTEMPTS,
       requireExact: true,
     });
-    expect(level).toEqual(getCampaignLevel(levelId(world, 3)));
+    expect(level).toEqual(expected);
   });
 });
 

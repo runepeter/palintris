@@ -72,7 +72,7 @@ test('første seier nevner verken Speilglimt eller sterke forsøk; det kommer n�
   await page.waitForFunction(() => window.__palintris?.levelId === 'w1-02');
   await hook(page).waitIdle();
   expect((await texts(page)).map(entry => entry.text).filter(text => text.includes('glimt'))).toEqual([]);
-  const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: LevelRecord[] };
+  const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: LevelRecord[] };
   const level = campaign.levels.find(entry => entry.id === 'w1-02');
   if (level === undefined) throw new Error('w1-02');
   for (const move of level.solution) {

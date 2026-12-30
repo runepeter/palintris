@@ -9,7 +9,7 @@ import { drag, hook, pauseClock } from './helpers';
 import { startJourney, waitForSceneFrame } from './menu-navigation';
 
 type SceneWindow = Window & { progressScene: Phaser.Scene };
-const campaign = JSON.parse(readFileSync('src/content/campaign.v1.json', 'utf8')) as { levels: Level[] };
+const campaign = JSON.parse(readFileSync('src/content/campaign.v2.json', 'utf8')) as { levels: Level[] };
 const star = { stars: 3, contentVersion: 1 };
 const levelIds = (world: number, count: number): string[] => Array.from({ length: count }, (_, i) => `w${world}-${String(i + 1).padStart(2, '0')}`);
 
@@ -108,7 +108,7 @@ const clickText = async (page: Page, text: string): Promise<void> => {
 for (const viewport of [{ width: 360, height: 640 }, { width: 360, height: 500 }, { width: 844, height: 390 }]) {
   test(`hjelpeknappen viser brettets verktøy og merkes ikke som sett ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await enter(page, [...levelIds(1, 12), 'w2-01'], ['w1-01', 'w2-01'], 'w2-02');
+    await enter(page, [...levelIds(1, 12), 'w2-01'], ['w1-01', 'w2-01', 'w2-01-fast'], 'w2-02');
     await hook(page).waitIdle();
     await capture(page, `board-w2-02-${viewport.width}x${viewport.height}`);
     expect(await hook(page).introVisible()).toBe(false);
@@ -119,8 +119,8 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 360, height: 500 }
     // Under 560 px høyde viser overlayet bare kortformen, uten tittel.
     if (viewport.height >= 560) {
       expect(shown).toContain('Slik spiller du');
-      expect(shown.some(text => text.startsWith('Bytt: dra til naboen. Utsnitt: hold og dra.'))).toBe(true);
-    } else expect(shown).toContain('Hold og dra: velg et utsnitt');
+      expect(shown.some(text => text.startsWith('Roter 3: dra rammen og velg'))).toBe(true);
+    } else expect(shown).toContain('Roter 3: trykk og dra rammen');
     expect(shown.filter(text => text.endsWith('…'))).toEqual([]);
     await capture(page, `help-w2-02-${viewport.width}x${viewport.height}`);
     await clickText(page, 'Skjønner');

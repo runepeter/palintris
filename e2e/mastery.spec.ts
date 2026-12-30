@@ -37,7 +37,7 @@ test('reload etter trekk beholder ett nøytralt avbrutt førsteforsøk', async (
   await enter(page, 'w1-03');
   const h = hook(page);
   await h.waitIdle();
-  await drag(page, await h.slot(1), await h.slot(2));
+  await drag(page, await h.slot(2), await h.slot(3));
   await h.waitIdle();
   await expect.poll(async () => (await saved(page)).campaign?.firstAttempts['w1-03']?.movesMade).toBe(1);
   await enter(page, 'w1-03');
@@ -102,7 +102,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
     await startJourney(page);
     await page.waitForFunction(() => window.__palintris?.levelId === 'w1-03');
     const first = hook(page);
-    for (const [a, b] of [[1, 2], [0, 1]] as const) {
+    for (const [a, b] of [[3, 4]] as const) {
       await first.waitIdle();
       await drag(page, await first.slot(a), await first.slot(b));
     }
@@ -118,7 +118,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
     await page.mouse.click(w * (landscape ? 0.27 : 0.5), landscape ? h * 0.86 : h * 0.68 - 197);
     await page.waitForFunction(() => window.__palintris?.levelId === 'w1-15');
     const board = hook(page);
-    for (const [a, b] of [[0, 1], [3, 4], [2, 3]] as const) {
+    for (const [a, b] of [[1, 2], [0, 1], [4, 5], [3, 4]] as const) {
       await board.waitIdle();
       await drag(page, await board.slot(a), await board.slot(b));
     }
@@ -140,7 +140,7 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
 test('segmentvalg teller mens pause og trekkanimasjon står stille; pagehide lagrer resten', async ({ page }) => {
   await page.clock.install();
   const stars = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`w1-${String(i + 1).padStart(2, '0')}`, { stars: 1, contentVersion: 1 }]));
-  await seed(page, { ...defaultSave(), stars: { ...stars, 'w2-01': { stars: 3, contentVersion: 1 } } });
+  await seed(page, { ...defaultSave(), stars: { ...stars, 'w2-01': { stars: 3, contentVersion: 1 } }, introsSeen: ['w2-01-fast'] });
   await page.goto('/');
   await expect(page.getByRole('status')).toBeHidden();
   // Capture the real scene on creation; no product-only test API or fake lifecycle.
