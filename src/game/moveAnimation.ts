@@ -60,26 +60,6 @@ export interface RotationPath {
   readonly end: Point;
 }
 
-interface RotationControlsLayout {
-  readonly mode: 'bottom' | 'sides' | 'toolbar';
-  readonly width: number;
-  readonly height: number;
-  readonly boardTop: number;
-  readonly left: Point;
-  readonly right: Point;
-}
-
-export const rotationControlsLayout = (width: number, height: number): RotationControlsLayout => {
-  const side = (width - Math.min(width, 480)) / 2;
-  const mode = height >= 540 ? 'bottom' : side >= 168 ? 'sides' : 'toolbar';
-  const y = mode === 'bottom' ? height - 154 : mode === 'sides' ? (96 + height - 120) / 2 : 122;
-  return {
-    mode, width: 152, height: 44, boardTop: mode === 'toolbar' ? 152 : 96,
-    left: { x: mode === 'sides' ? side / 2 : width / 2 - 82, y },
-    right: { x: mode === 'sides' ? width - side / 2 : width / 2 + 82, y },
-  };
-};
-
 export const wholeRotationPath = (layout: BoardLayout, origin: Point, dir: 'left' | 'right', bounds: { left: number; right: number; top: number; bottom: number }): RotationPath => {
   const point = (index: number): Point => {
     const slot = layout.slots[index];

@@ -22,9 +22,9 @@ const texts = (page: Page): Promise<string[]> => page.evaluate(() => {
   return walk((window as unknown as SceneWindow).progressScene.children.list);
 });
 
-const enter = async (page: Page, stars: readonly string[], introsSeen: readonly string[], expected: string): Promise<void> => {
+const enter = async (page: Page, stars: readonly string[], introsSeen: readonly string[], expected: string, extra: Partial<SaveData> = {}): Promise<void> => {
   const base = defaultSave();
-  const data: SaveData = { ...base, stars: Object.fromEntries(stars.map(id => [id, star])), introsSeen: [...introsSeen], settings: { ...base.settings, reducedMotion: true } };
+  const data: SaveData = { ...base, stars: Object.fromEntries(stars.map(id => [id, star])), introsSeen: [...introsSeen], settings: { ...base.settings, reducedMotion: true }, ...extra };
   await page.addInitScript(({ key, value }) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
   }, { key: SAVE_KEY, value: JSON.stringify(data) });
@@ -73,7 +73,10 @@ for (const viewport of [{ width: 360, height: 640 }, { width: 844, height: 390 }
   test(`resultatet forklarer et sterkt førsteforsøk ved ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.clock.install();
-    await enter(page, levelIds(1, 3), ['w1-01'], 'w1-04');
+    // Ett sterkt forsøk fra før: med dette blir det to av tre, og da vises begrepet.
+    const earlier = { levelId: 'w1-03', contentVersion: 1, ordinal: 1, activeMs: 1000, movesMade: 1, undoCount: 0, end: { reason: 'solved' as const, movesUsed: 1 } };
+    await enter(page, levelIds(1, 3), ['w1-01'], 'w1-04',
+      { campaign: { firstAttempts: { 'w1-03': earlier }, access: { offeredCheckpoints: [], masteredWorlds: [] } } });
     const level = campaign.levels.find(l => l.id === 'w1-04');
     if (level === undefined) throw new Error('w1-04');
     await solveWithSwaps(page, level);
