@@ -82,6 +82,10 @@ export const masteryOffer = (data: SaveData, world: number): string | null => {
   return access.offeredCheckpoints.includes(checkpoint) || masteryCount(data, world) >= 3 ? checkpoint : null;
 };
 
+/** Først når ett sterkt førsteforsøk gjenstår, betyr begrepet noe for spilleren. */
+export const oneStrongFromOffer = (data: SaveData, world: number): boolean =>
+  introductionsSolved(world, starMap(data)) && !campaignProgress(data).access.masteredWorlds.includes(world) && masteryProgressCount(data, world) === 2;
+
 export const practiceDestination = (data: SaveData, world: number): string | null => {
   if (masteryCount(data, world, 'struggling') < 3) return null;
   const family = FAMILIES[world - 1];
