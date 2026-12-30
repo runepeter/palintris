@@ -1,8 +1,9 @@
-import { rulesFor } from '../../core/level';
+import { makeRules } from '../../core/rules';
 import { starsFor } from '../../core/scoring';
 import type { DailyAttempt } from '../../core/storage';
 import { setDailyProgress } from '../../core/storage';
-import { bestAttempt, DAILY_BUDGET, dailyLevel, dailyPuzzleId, parseDailyPuzzleId, streakAfter, utcDateKey } from '../daily';
+import { makeTile } from '../../core/tiles';
+import { bestAttempt, DAILY_BUDGET, dailyPuzzle, dailyPuzzleId, parseDailyPuzzleId, streakAfter, utcDateKey } from '../daily';
 import type { SaveStore } from '../saveStore';
 import type { BoardMode, ModeLevel, SolvedInfo, SolvedOutcome } from './types';
 
@@ -33,17 +34,17 @@ export class DailyMode implements BoardMode {
   load(levelId: string): ModeLevel | null {
     const parsed = parseDailyPuzzleId(levelId);
     if (parsed === null) return null;
-    const level = dailyLevel(parsed.dateKey, parsed.contentVersion);
-    if (level === null) return null;
+    const puzzle = dailyPuzzle(parsed.dateKey, parsed.contentVersion);
+    if (puzzle === null) return null;
     return {
       id: levelId,
       world: NO_WORLD,
       n: NO_WORLD,
-      tiles: level.tiles,
-      hand: level.hand,
-      rules: rulesFor(level),
-      target: level.target,
-      targetExact: level.targetExact,
+      tiles: [...puzzle.symbols].map((symbol, i) => makeTile(i, symbol)),
+      hand: { wild: 0, remove: 0 },
+      rules: makeRules([puzzle.rule.tool], puzzle.rule.length),
+      target: puzzle.target,
+      targetExact: true,
       budget: DAILY_BUDGET,
       contentVersion: parsed.contentVersion,
       showBudget: false,
@@ -58,21 +59,21 @@ export class DailyMode implements BoardMode {
   onSolved(levelId: string, movesUsed: number, info?: SolvedInfo): SolvedOutcome {
     const parsed = parseDailyPuzzleId(levelId);
     if (parsed === null) return NOTHING;
-    const level = dailyLevel(parsed.dateKey, parsed.contentVersion);
-    if (level === null) return NOTHING;
+    const puzzle = dailyPuzzle(parsed.dateKey, parsed.contentVersion);
+    if (puzzle === null) return NOTHING;
 
     const attempts = this.store.data.daily.attempts;
     const earlier = attempts.filter((a) => a.puzzleId === levelId);
     const best = bestAttempt(attempts, levelId);
-    const previousStars = best === undefined ? 0 : starsFor(best.moves, level.target, DAILY_BUDGET);
-    const stars = starsFor(movesUsed, level.target, DAILY_BUDGET);
+    const previousStars = best === undefined ? 0 : starsFor(best.moves, puzzle.target, DAILY_BUDGET);
+    const stars = starsFor(movesUsed, puzzle.target, DAILY_BUDGET);
 
     const record: DailyAttempt = {
       puzzleId: levelId,
       attempt: earlier.length + 1,
       moves: movesUsed,
       timeMs: info?.timeMs ?? 0,
-      target: level.target,
+      target: puzzle.target,
       completedAt: this.now().toISOString(),
     };
 

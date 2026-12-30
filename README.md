@@ -12,7 +12,8 @@ et trekkbudsjett.
   mekanikk: bytt naboer, roter et utsnitt, speil et utsnitt, låste brikker, joker og
   fjerning av brikker. Sterke førsteforsøk kan gi en frivillig mestringsprøve som åpner neste verden tidligere,
   og reiseprøvene «To flytt» og «Din midtbrikke» legger til flyttekvote og valgfri midtbonus.
-- **Daglig** – ett felles brett per dag (UTC), med streak.
+- **Daglig** – ett felles brett per dag (UTC), med streak. Brettet har 9 eller 10 brikker og bare dagens regel:
+  Speil 4, Speil 6, Roter 3, Roter 4 eller Roter 5. Målet er 3 trekk tidlig i uken og 5 i helgen.
 - **Blitz** – tidsbegrenset kø av brett uten trekkgrense.
 - **Fri spilling** – uendelig genererte brett per verden, for øving.
 - **Sticky-prototype (kun lokal utvikling)** – tre prøvebrett med koblede speilpar. Paret flyttes sammen og trekkes inn mot midten ved seier.
@@ -52,6 +53,7 @@ npm run build        # tsc + vite build
 npm run e2e           # Playwright, ende-til-ende
 npm run e2e:release   # statisk produksjonsbuild i Chromium og WebKit
 npm run build:campaign  # regenerer kampanjenivåene
+npm run build:daily     # regenerer listen over dagens brett
 ```
 
 ## VR (Meta Quest)
@@ -96,6 +98,10 @@ både Roter og Speil. Prøvebrett med fast lengde åpnes lokalt på `/?mode=fast
 
 En ny `contentVersion` bumpes i `recipes.ts` når nivåformatet eller genereringen
 endres, slik at gamle lagrede fremskritt ikke blandes med nytt innhold.
+
+Dagens brett ligger i `src/content/daily.v2.json`: 182 brett, altså et halvt år før listen begynner på nytt.
+`npm run build:daily` lager listen og avviser brett som løses på målet utenfra og inn, eller ofte ved grådig spill.
+Øk `DAILY_VERSION` i `src/content/daily.ts` når listen endres, så påbegynte og lagrede brett ikke blandes med nye.
 
 ## Deploy
 

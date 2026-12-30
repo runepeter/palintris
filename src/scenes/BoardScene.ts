@@ -1664,7 +1664,7 @@ export class BoardScene extends Phaser.Scene {
       case 'fastlengde':
         return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/${FAST_LENGDE_LEVELS.length} · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
       case 'daily':
-        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
+        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules).replace('Tillatt', 'Dagens regel') };
       case 'blitz': {
         const urgent = blitzUrgency(this.clock.remainingMs);
         return {
