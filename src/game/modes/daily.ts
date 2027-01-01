@@ -3,7 +3,8 @@ import { starsFor } from '../../core/scoring';
 import type { DailyAttempt } from '../../core/storage';
 import { setDailyProgress } from '../../core/storage';
 import { makeTile } from '../../core/tiles';
-import { bestAttempt, DAILY_BUDGET, dailyPuzzle, dailyPuzzleId, parseDailyPuzzleId, streakAfter, utcDateKey } from '../daily';
+import { bestAttempt, DAILY_BUDGET, dailyPuzzle, dailyPuzzleId, parseDailyPuzzleId, startedLate, streakAfter, utcDateKey } from '../daily';
+import { restartsIn } from '../challenge';
 import type { SaveStore } from '../saveStore';
 import type { BoardMode, ModeLevel, SolvedInfo, SolvedOutcome } from './types';
 
@@ -68,6 +69,12 @@ export class DailyMode implements BoardMode {
     const previousStars = best === undefined ? 0 : starsFor(best.moves, puzzle.target, DAILY_BUDGET);
     const stars = starsFor(movesUsed, puzzle.target, DAILY_BUDGET);
 
+    const progress = this.store.data.daily.inProgress;
+    const played = progress?.puzzleId === levelId ? progress : undefined;
+    const restarts = restartsIn(played?.commands ?? []);
+    const today = utcDateKey(this.now());
+    const late = played === undefined ? parsed.dateKey !== today : startedLate(played);
+
     const record: DailyAttempt = {
       puzzleId: levelId,
       attempt: earlier.length + 1,
@@ -75,12 +82,15 @@ export class DailyMode implements BoardMode {
       timeMs: info?.timeMs ?? 0,
       target: puzzle.target,
       completedAt: this.now().toISOString(),
+      ...(restarts > 0 ? { restarts } : {}),
+      ...(late ? { late: true as const } : {}),
     };
 
     this.store.update((d) => {
       const next = [...d.daily.attempts, record];
-      // Streaken endrer seg bare av dagens første fullførte forsøk.
-      const streak = earlier.length === 0 ? streakAfter(next, parsed.dateKey) : d.daily.streak;
+      // Streaken endrer seg bare av dagens første fullførte forsøk, aldri av et gammelt brett.
+      const todayDone = next.some((a) => a.late !== true && parseDailyPuzzleId(a.puzzleId)?.dateKey === today);
+      const streak = earlier.length === 0 && !late ? streakAfter(next, todayDone ? today : parsed.dateKey) : d.daily.streak;
       return setDailyProgress({ ...d, daily: { ...d.daily, attempts: next, streak } }, undefined);
     });
 

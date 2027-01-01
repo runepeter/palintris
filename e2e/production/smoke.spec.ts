@@ -105,3 +105,17 @@ test('ekspedisjon kan startes og gjenopptas i produksjon uten utviklingskroker',
   }
   expect(errors).toEqual([]);
 });
+
+test('en utfordring fra en lenke kan åpnes i produksjon', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?utfordring=2027-01-01.2.4.3');
+  await expect(page.getByRole('status')).toBeHidden();
+  await nextFrame(page);
+  await click(page, 195, 490);
+  await page.keyboard.press('Enter');
+  for (const key of ['ArrowRight', 'KeyE']) { await page.keyboard.press(key); await nextFrame(page); }
+  await expect.poll(() => page.evaluate((key) => (JSON.parse(localStorage.getItem(key) ?? '{}') as SaveData).daily?.inProgress?.puzzleId, SAVE_KEY))
+    .toBe('daily-2027-01-01-v2');
+  expect(errors).toEqual([]);
+});

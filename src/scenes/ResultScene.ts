@@ -10,7 +10,8 @@ import { speilglimtResultLine } from './speilglimtPresentation';
 import { journeyComplete, journeyDestination, journeyNextLevel } from '../game/journey';
 import { masteryOffer, oneStrongFromOffer, practiceDestination } from '../game/mastery';
 import { isWorldUnlocked, LEVELS_PER_WORLD, parseLevelId, WORLD_COUNT } from '../core/progression';
-import { dailyShareText, mmss, sharedAttempt } from '../game/daily';
+import { challengeOutcome, challengeScore, challengeText, challengeTitle, scoreText, triesUsed } from '../game/challenge';
+import { formatDailyDate, mmss, parseDailyPuzzleId } from '../game/daily';
 import { attemptFeedbackText, resultPresentation } from '../game/feedback';
 import { parseFreeLevelId } from '../game/modes/free';
 import type { SolvedOutcome } from '../game/modes/types';
@@ -18,7 +19,7 @@ import { COLORS, cssColor, durations, EASING, RADIUS, worldAccent } from '../the
 import type { ModeKind } from './BoardScene';
 import { Effects } from './effects';
 import { services } from './services';
-import { copyText, guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE } from './ui';
+import { guardAfterSkip, makeButton, makeLabel, onPrimaryKey, SCENE, shareText, type ShareResult } from './ui';
 
 interface ResultData {
   readonly mode: ModeKind;
@@ -42,7 +43,7 @@ export class ResultScene extends Phaser.Scene {
   private target = 0;
   private timeMs = 0;
   private skipped = false;
-  private copied: 'idle' | 'ok' | 'fail' = 'idle';
+  private sharing: ShareResult | 'idle' = 'idle';
   /** Sann etter første build; en resize skal tegne stjernene statisk uten å gjenta tweens/effekter. */
   private celebrated = false;
   /** Det hovedknappen gjør; Enter og mellomrom gjør det samme. */
@@ -64,7 +65,7 @@ export class ResultScene extends Phaser.Scene {
     this.target = data.target ?? 0;
     this.timeMs = data.timeMs ?? 0;
     this.skipped = data.skipped ?? false;
-    this.copied = 'idle';
+    this.sharing = 'idle';
     this.celebrated = false;
   }
 
@@ -122,24 +123,30 @@ export class ResultScene extends Phaser.Scene {
     // På de laveste telefonene fyller prøveknappen plassen nederst; da står linjen under trekktallet.
     const glimtBelow = hasRoom(progressY);
 
+    // Mot en venn er det samlede resultatet på brettet som teller, ikke bare denne løsningen.
+    const challenge = this.mode === 'daily' ? s.challenge : null;
+    const mine = challenge === null ? null : challengeScore(s.store.data.daily.attempts, this.levelId);
+    const title = challenge !== null && mine !== null ? challengeTitle(challengeOutcome(mine, challenge.score, this.target)) : presentation.title;
+
     const titleSize = landscape ? 30 : Math.min(38, w * 0.095);
     const unlocked = this.outcome.worldJustUnlocked;
-    const rows: ResultRow<'title' | 'goal' | 'unlock' | 'finale' | 'bonus' | 'daily' | 'glimt' | 'best'>[] = [
+    const rows: ResultRow<'title' | 'goal' | 'unlock' | 'finale' | 'bonus' | 'daily' | 'friend' | 'glimt' | 'best'>[] = [
       ...(landscape ? [] : [{ key: 'title' as const, height: titleSize + 4 }]),
       { key: 'goal', height: 22, drop: 'last' },
       ...(unlocked === null ? [] : [{ key: 'unlock' as const, height: 42 }]),
       ...(finale ? [{ key: 'finale' as const, height: 20 }] : []),
       ...(trial?.bonusGoal === undefined ? [] : [{ key: 'bonus' as const, height: 20 }]),
       ...(this.mode === 'daily' ? [{ key: 'daily' as const, height: 22 }] : []),
+      ...(challenge !== null ? [{ key: 'friend' as const, height: 22 }] : []),
       ...(glimtText !== null && !glimtBelow ? [{ key: 'glimt' as const, height: 18 }] : []),
-      ...(presentation.isPersonalBest && !finale ? [{ key: 'best' as const, height: 18, drop: 'first' as const }] : []),
+      ...(presentation.isPersonalBest && !finale && challenge === null ? [{ key: 'best' as const, height: 18, drop: 'first' as const }] : []),
     ];
     const placed = placeResultRows(frame, rows);
     const titleY = placed.get('title') ?? frame.eyebrowY + 36;
-    this.fit(makeLabel(this, summaryX, titleY, finale ? 'Speilverdenen er åpen' : presentation.title, {
+    this.fit(makeLabel(this, summaryX, titleY, finale ? 'Speilverdenen er åpen' : title, {
       size: titleSize, color: COLORS.ink, bold: true,
     }).setShadow(0, 3, cssColor(COLORS.shadow), 8, true, true), summaryWidth);
-    const line = (key: 'goal' | 'finale' | 'bonus' | 'daily' | 'glimt' | 'best', text: string, style: Parameters<typeof makeLabel>[4]): Phaser.GameObjects.Text | null => {
+    const line = (key: 'goal' | 'finale' | 'bonus' | 'daily' | 'friend' | 'glimt' | 'best', text: string, style: Parameters<typeof makeLabel>[4]): Phaser.GameObjects.Text | null => {
       const y = placed.get(key);
       return y === undefined ? null : this.fit(makeLabel(this, summaryX, y, text, style).setStroke(cssColor(COLORS.shadow), 4), summaryWidth);
     };
@@ -155,7 +162,8 @@ export class ResultScene extends Phaser.Scene {
         { size: 12, color: earned || held ? COLORS.star : COLORS.inkMuted, font: 'body', bold: earned });
     }
     if (glimtText !== null) line('glimt', glimtText, { size: 12, color: COLORS.star, font: 'body' });
-    line('daily', this.dailyStats(), { size: 16, color: COLORS.inkMuted, font: 'body' });
+    line('daily', mine === null ? this.dailyStats() : `Du: ${scoreText(mine)}`, { size: 16, color: mine === null ? COLORS.inkMuted : COLORS.ink, font: 'body' });
+    if (challenge !== null) line('friend', `Vennen: ${scoreText(challenge.score)}`, { size: 16, color: COLORS.star, font: 'body' });
     const unlockY = placed.get('unlock');
     if (unlocked !== null && unlockY !== undefined) this.buildUnlockBanner(summaryX, unlockY, unlocked, summaryWidth);
 
@@ -239,8 +247,7 @@ export class ResultScene extends Phaser.Scene {
   /** Streaken leses som lagret: modusen har alt oppdatert den for dagens første løsning. */
   private dailyStats(): string {
     const daily = services(this).store.data.daily;
-    const attempt = daily.attempts.filter((a) => a.puzzleId === this.levelId).length;
-    return `Tid ${mmss(this.timeMs)} · forsøk ${attempt} · rekke ${daily.streak}`;
+    return `Tid ${mmss(this.timeMs)} · forsøk ${triesUsed(daily.attempts, this.levelId)} · rekke ${daily.streak}`;
   }
 
   private fit(label: Phaser.GameObjects.Text, width: number): Phaser.GameObjects.Text {
@@ -248,36 +255,46 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private buildDailyButtons(cx: number, top: number, accent: number, landscape: boolean): void {
-    const store = services(this).store;
+    const { store, challenge } = services(this);
     const stars = store.stars();
     const access = campaignProgress(store.data).access;
     const retry = (): void => void this.scene.start(SCENE.board, { mode: 'daily' });
     // Med full pott er det ingenting igjen å hente i dag, så hovedveien går til reisen.
     const onward = this.outcome.stars === 3 && !journeyComplete(stars, access);
     const started = Object.values(stars).some((n) => n > 0);
-    this.primary = onward ? (): void => void this.scene.start(SCENE.board, { mode: 'campaign', levelId: journeyDestination(stars, access) }) : retry;
+    const toJourney = (): void => void this.scene.start(SCENE.board, { mode: 'campaign', levelId: journeyDestination(stars, access) });
+    const score = challengeScore(store.data.daily.attempts, this.levelId);
+    const text = score === null ? null : challengeText({ puzzleId: this.levelId, score }, window.location.href, challenge !== null);
+    const share = (): void => {
+      if (text === null) return;
+      void shareText(text).then((result) => {
+        if (!this.scene.isActive()) return;
+        this.sharing = result;
+        this.rebuild();
+      });
+    };
+    const again = { label: 'Nytt forsøk', onClick: retry };
+    const journey = { label: started ? 'Fortsett reisen' : 'Start reisen', onClick: toJourney };
+    const send = { label: this.sharing === 'copied' ? 'Kopiert' : challenge === null ? 'Utfordre venn' : 'Send svar', onClick: share };
+    // En avgjort utfordring venter bare på svaret, så da bytter deling og reise plass.
+    const reply = challenge !== null && this.outcome.stars === 3;
+    const main = reply ? send : onward ? journey : again;
+    const side = !reply ? send : onward ? journey : again;
+    this.primary = main.onClick;
     makeButton(this, {
-      x: cx, y: top, width: 268, height: 58, label: !onward ? 'Nytt forsøk  →' : started ? 'Fortsett reisen  →' : 'Start reisen  →', accent,
-      onClick: this.primary,
+      x: cx, y: top, width: 268, height: 58, label: main === send ? main.label : `${main.label}  →`, accent,
+      onClick: main.onClick,
     });
-    const share = sharedAttempt(store.data.daily.attempts, this.levelId);
-    const text = share === undefined ? null : dailyShareText(share);
     makeButton(this, {
-      x: cx - 70, y: top + 70, width: 132, height: 44,
-      label: this.copied === 'ok' ? 'Kopiert' : 'Del', labelSize: 13, accent: COLORS.line, enabled: text !== null,
-      onClick: () => {
-        if (text === null) return;
-        void copyText(text).then((ok) => {
-          this.copied = ok ? 'ok' : 'fail';
-          this.rebuild();
-        });
-      },
+      x: cx - 70, y: top + 70, width: 132, height: 44, label: side.label, labelSize: 13, accent: COLORS.line,
+      enabled: side !== send || text !== null,
+      onClick: side.onClick,
     });
-    if (this.copied === 'fail') {
+    if (this.sharing === 'failed') {
       makeLabel(this, cx, top + (landscape ? 105 : 126), 'Kunne ikke kopiere', { size: 12, color: COLORS.danger, font: 'body' });
     }
     makeButton(this, {
-      x: cx + 70, y: top + 70, width: 132, height: 44, label: 'Daglig', labelSize: 13, accent: COLORS.line,
+      x: cx + 70, y: top + 70, width: 132, height: 44, label: challenge === null ? 'Daglig' : 'Utfordring', labelSize: 13, accent: COLORS.line,
       onClick: () => this.scene.start(SCENE.daily),
     });
   }
@@ -332,7 +349,8 @@ export class ResultScene extends Phaser.Scene {
   private resultEyebrow(world: number): string {
     if (this.mode === 'sticky') return `STICKY  ·  PRØVEBRETT ${this.levelId.slice(-2)}/03`;
     if (this.mode === 'fastlengde') return `FAST LENGDE  ·  PRØVEBRETT ${this.levelId.slice(-2)}/${FAST_LENGDE_LEVELS.length}`;
-    if (this.mode === 'daily') return 'DAGENS SPEIL ER ÅPNET';
+    if (this.mode === 'daily') return services(this).challenge === null ? 'DAGENS SPEIL ER ÅPNET'
+      : `UTFORDRING  ·  ${formatDailyDate(parseDailyPuzzleId(this.levelId)?.dateKey ?? '').toUpperCase()}`;
     if (this.mode === 'free') return `FRI SPILLING  ·  VERDEN ${world}`;
     const trial = journeyTrial(this.levelId);
     return trial === undefined ? `VERDEN ${world}  ·  NIVÅ ${parseLevelId(this.levelId)?.n ?? 1}` : `${trial.displayTitle.toUpperCase()}  ·  VERDEN ${world}`;

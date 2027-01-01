@@ -3,6 +3,7 @@ import { journeyTrial } from '../content/journeyTrials';
 import { audio } from '../audio/sound';
 import { LEVELS_PER_WORLD, parseLevelId, solvedInWorld } from '../core/progression';
 import { campaignProgress } from '../core/storage';
+import { CHALLENGE_PARAM } from '../game/challenge';
 import { masteryOffer, practiceDestination } from '../game/mastery';
 import { makeTile } from '../core/tiles';
 import { journeyComplete, journeyDestination, nextJourneyMilestone } from '../game/journey';
@@ -24,12 +25,22 @@ export class MenuScene extends Phaser.Scene {
   constructor() { super(SCENE.menu); }
 
   create(): void {
+    this.leaveChallenge();
     this.build();
     onPrimaryKey(this, () => this.go());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize));
     if (services(this).settings().music && audio.isMusicPlaying() && audio.currentTrack() !== 'menu') audio.startMusic('menu');
     this.input.once('pointerdown', () => audio.startMusic('menu'));
+  }
+
+  /** Menyen avslutter utfordringen, også i adressen, så en omlasting ikke åpner den igjen. */
+  private leaveChallenge(): void {
+    services(this).challenge = null;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(CHALLENGE_PARAM)) return;
+    url.searchParams.delete(CHALLENGE_PARAM);
+    window.history.replaceState(null, '', url);
   }
 
   private build(): void {

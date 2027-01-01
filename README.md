@@ -14,6 +14,8 @@ et trekkbudsjett.
   og reiseprøvene «To flytt» og «Din midtbrikke» legger til flyttekvote og valgfri midtbonus.
 - **Daglig** – ett felles brett per dag (UTC), med streak. Brettet har 9 eller 10 brikker og bare dagens regel:
   Speil 4, Speil 6, Roter 3, Roter 4 eller Roter 5. Målet er 3 trekk tidlig i uken og 5 i helgen.
+  «Utfordre en venn» deler en lenke til brettet du løste. Vennen får samme brett, også en senere dag, ser hvem som
+  trengte færrest trekk og forsøk, og kan sende en lenke tilbake med sitt resultat. Gamle brett teller ikke i streaken.
 - **Blitz** – tidsbegrenset kø av brett uten trekkgrense.
 - **Fri spilling** – uendelig genererte brett per verden, for øving.
 - **Sticky-prototype (kun lokal utvikling)** – tre prøvebrett med koblede speilpar. Paret flyttes sammen og trekkes inn mot midten ved seier.
@@ -108,6 +110,9 @@ med spilleren. `CONTENT_VERSION` gjelder brettene som genereres mens man spiller
 
 Dagens brett ligger i `src/content/daily.v2.json`: 182 brett, altså et halvt år før listen begynner på nytt.
 `npm run build:daily` lager listen og avviser brett som løses på målet utenfra og inn, eller ofte ved grådig spill.
+Lenken `/?utfordring=<dato>.<DAILY_VERSION>.<trekk>.<forsøk>` bærer hele utfordringen; ingenting lagres på en server.
+Et nytt forsøk begynner når brettet er løst, og når spilleren går tilbake til start etter minst to trekk.
+En ny `DAILY_VERSION` gjør gamle lenker ugyldige; da vises dagens brett med en forklaring.
 Øk `DAILY_VERSION` i `src/content/daily.ts` når listen endres, så påbegynte og lagrede brett ikke blandes med nye.
 
 ## Deploy
