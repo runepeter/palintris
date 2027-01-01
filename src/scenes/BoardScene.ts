@@ -10,7 +10,7 @@ import { matches } from '../core/palindrome';
 import { campaignProgress, markIntroSeen, setDailyProgress } from '../core/storage';
 import { makeTile, WILD_SYMBOL } from '../core/tiles';
 import { BLITZ, BlitzClock, blitzBonusMs } from '../game/blitz';
-import { mmss } from '../game/daily';
+import { mmss, openDailyPuzzle } from '../game/daily';
 import { ActivePlayClock } from '../game/mastery';
 import { blitzUrgency, deadEndTitle, harmonyProgress, moveFeedback } from '../game/feedback';
 import type { GestureState, HintReason, Intent, Target } from '../game/gestures';
@@ -38,7 +38,7 @@ import { COLORS, durations, EASING, RADIUS, SPACE, worldAccent } from '../theme/
 import { Effects } from './effects';
 import { INTRO_COMPACT_BELOW, introHeight, IntroOverlay } from './IntroOverlay';
 import { BUTTON_H, SegmentMenu, STACK_SIZE, menuWidth } from './SegmentMenu';
-import { services, type Services } from './services';
+import { activeDailyId, services, type Services } from './services';
 import { installHook, removeHook } from './testHook';
 import { TileView } from './TileView';
 import { StickyLinks } from './StickyLinks';
@@ -415,7 +415,7 @@ export class BoardScene extends Phaser.Scene {
 
   /** Daglig og blitz eier sin egen id; kampanje og fri spilling får den fra kalleren. */
   private startId(s: Services): string {
-    if (this.modeKind === 'daily') return s.modes.daily.todayId();
+    if (this.modeKind === 'daily') return activeDailyId(s);
     if (this.modeKind === 'blitz') return BLITZ_NEXT;
     if (this.modeKind === 'expedition') return 'current';
     return this.levelId;
@@ -496,13 +496,9 @@ export class BoardScene extends Phaser.Scene {
    */
   private replayDaily(): boolean {
     const s = services(this);
+    s.store.update((d) => openDailyPuzzle(d, this.levelId, s.modes.daily.todayId()));
     const progress = s.store.data.daily.inProgress;
     if (progress === undefined) return true;
-    // Framgang fra en tidligere dag hører ikke hjemme her og ville ellers ligget til neste trekk.
-    if (progress.puzzleId !== this.levelId) {
-      s.store.update((d) => setDailyProgress(d, undefined));
-      return true;
-    }
     this.replaying = true;
     let ok = true;
     for (const cmd of progress.commands) {
@@ -689,7 +685,7 @@ export class BoardScene extends Phaser.Scene {
     this.clock.pause();
     this.inputLocked = true;
     this.finishVictory = null;
-    this.scene.start(SCENE.menu);
+    this.scene.start(this.modeKind === 'daily' && services(this).challenge !== null ? SCENE.daily : SCENE.menu);
   }
 
   private setupInput(): void {
@@ -1664,7 +1660,7 @@ export class BoardScene extends Phaser.Scene {
       case 'fastlengde':
         return { top: moves, topSize: HUD_TOP, bottom: `Prøvebrett ${this.level.n}/${FAST_LENGDE_LEVELS.length} · ${this.view.budgetLeft} igjen`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules) };
       case 'daily':
-        return { top: moves, topSize: HUD_TOP, bottom: `Daglig · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules).replace('Tillatt', 'Dagens regel') };
+        return { top: moves, topSize: HUD_TOP, bottom: `${services(this).challenge === null ? 'Daglig' : 'Utfordring'} · ${mmss(this.elapsedMs)}`, harmony: this.harmonyText(), operations: operationSummary(this.level.rules).replace('Tillatt', services(this).challenge === null ? 'Dagens regel' : 'Regel') };
       case 'blitz': {
         const urgent = blitzUrgency(this.clock.remainingMs);
         return {

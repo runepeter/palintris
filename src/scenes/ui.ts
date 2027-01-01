@@ -136,11 +136,26 @@ export const contentWidth = (scene: Phaser.Scene): number => Math.min(screenWidt
 export const contentLeft = (scene: Phaser.Scene): number => (screenWidth(scene) - contentWidth(scene)) / 2;
 
 /** Kopierer til utklippstavla. Usant når nettleseren nekter eller mangler API-et. */
-export const copyText = async (text: string): Promise<boolean> => {
+const copyText = async (text: string): Promise<boolean> => {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
     return false;
   }
+};
+
+export type ShareResult = 'shared' | 'copied' | 'failed';
+
+/** Delingsmenyen på telefon og nettbrett, ellers utklippstavla. En avbrutt deling er ingen feil. */
+export const shareText = async (text: string): Promise<ShareResult> => {
+  if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ text });
+      return 'shared';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return 'shared';
+    }
+  }
+  return await copyText(text) ? 'copied' : 'failed';
 };

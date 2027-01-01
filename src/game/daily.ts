@@ -1,6 +1,5 @@
 import { DAILY_CYCLE, DAILY_PUZZLES, DAILY_VERSION, type DailyPuzzle } from '../content/daily';
-import type { DailyAttempt, SaveData } from '../core/storage';
-import { ruleName } from './fixedRule';
+import type { DailyAttempt, DailyProgress, SaveData } from '../core/storage';
 
 /** Dagens brett har ingen reell trekkgrense; budsjettet er bare stjernegrunnlag. */
 export const DAILY_BUDGET = 999;
@@ -63,23 +62,11 @@ export const mmss = (timeMs: number): string => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 };
 
-export const dailyShareText = (a: DailyAttempt): string => {
-  const green = '🟩'.repeat(Math.min(a.moves, a.target));
-  const yellow = '🟨'.repeat(Math.max(0, a.moves - a.target));
-  const parsed = parseDailyPuzzleId(a.puzzleId);
-  const puzzle = parsed === null ? null : dailyPuzzle(parsed.dateKey, parsed.contentVersion);
-  const day = parsed === null ? a.puzzleId : formatDailyDate(parsed.dateKey);
-  return [
-    `Palintris Daglig · ${day}${puzzle === null ? '' : ` · ${ruleName(puzzle.rule)}`}`,
-    `${a.moves} trekk · mål ${a.target} · ${mmss(a.timeMs)} · forsøk ${a.attempt}`,
-    green + yellow,
-  ].join('\n');
-};
-
-/** Antall sammenhengende dager til og med `dateKey` med minst ett fullført forsøk. */
+/** Antall sammenhengende dager til og med `dateKey` med minst ett fullført forsøk påbegynt samme dag. */
 export const streakAfter = (attempts: readonly DailyAttempt[], dateKey: string): number => {
   const done = new Set<string>();
   for (const a of attempts) {
+    if (a.late === true) continue;
     const parsed = parseDailyPuzzleId(a.puzzleId);
     if (parsed !== null) done.add(parsed.dateKey);
   }
@@ -105,12 +92,6 @@ export const displayStreak = (save: SaveData, todayKey: string): number => {
   return yesterday === null ? 0 : streakAfter(attempts, yesterday);
 };
 
-/** Dagens resultat er første fullførte forsøk; senere forsøk er trening og deles ikke. */
-export const sharedAttempt = (
-  attempts: readonly DailyAttempt[],
-  puzzleId: string
-): DailyAttempt | undefined => attempts.find((a) => a.puzzleId === puzzleId && a.attempt === 1);
-
 /** Færrest trekk vinner, deretter minst tid. */
 export const bestAttempt = (
   attempts: readonly DailyAttempt[],
@@ -124,4 +105,26 @@ export const bestAttempt = (
     }
   }
   return best;
+};
+
+/** Påbegynt en annen dag enn brettets egen, altså en utfordring fra en tidligere dag. */
+export const startedLate = (progress: DailyProgress): boolean =>
+  parseDailyPuzzleId(progress.puzzleId)?.dateKey !== progress.startedAt.slice(0, 10);
+
+/**
+ * Gjør `puzzleId` til brettet som spilles. Et halvspilt dagsbrett og en halvspilt utfordring
+ * legger hverandre på vent; gårsdagens uferdige brett og brett fra gamle lister forkastes.
+ */
+export const openDailyPuzzle = (data: SaveData, puzzleId: string, todayId: string): SaveData => {
+  const { inProgress, paused, ...daily } = data.daily;
+  const slots = [inProgress, paused].filter((p) => p !== undefined);
+  const current = slots.find((p) => p.puzzleId === puzzleId);
+  const other = slots.find((p) => {
+    const parsed = parseDailyPuzzleId(p.puzzleId);
+    return p.puzzleId !== puzzleId && parsed !== null && dailyPuzzle(parsed.dateKey, parsed.contentVersion) !== null &&
+      (p.puzzleId === todayId || startedLate(p));
+  });
+  return { ...data, daily: { ...daily,
+    ...(current === undefined ? {} : { inProgress: current }),
+    ...(other === undefined ? {} : { paused: other }) } };
 };

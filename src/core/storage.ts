@@ -22,6 +22,10 @@ export interface DailyAttempt {
   readonly timeMs: number;
   readonly target: number;
   readonly completedAt: string;
+  /** Ganger spilleren begynte på nytt før løsningen. Mangler når tallet er 0 og i eldre lagring. */
+  readonly restarts?: number;
+  /** Startet en senere dag enn brettets egen, via en utfordring. Teller ikke i rekka. */
+  readonly late?: true;
 }
 
 export interface DailyProgress {
@@ -29,6 +33,14 @@ export interface DailyProgress {
   readonly startedAt: string;
   readonly elapsedMs: number;
   readonly commands: readonly Command[];
+}
+
+export interface DailyData {
+  readonly attempts: readonly DailyAttempt[];
+  readonly streak: number;
+  readonly inProgress?: DailyProgress;
+  /** Det andre halvspilte brettet når spilleren veksler mellom dagens og en utfordring. */
+  readonly paused?: DailyProgress;
 }
 
 export interface FirstAttempt {
@@ -57,7 +69,7 @@ export interface SaveData {
   readonly saveVersion: 1;
   readonly contentVersion: number;
   readonly stars: Readonly<Record<string, StarRecord>>;
-  readonly daily: { readonly attempts: readonly DailyAttempt[]; readonly streak: number; readonly inProgress?: DailyProgress };
+  readonly daily: DailyData;
   readonly blitz: { readonly best: number };
   readonly settings: Settings;
   readonly introsSeen: readonly string[];
@@ -115,7 +127,10 @@ const parseDailyAttempt = (raw: unknown): DailyAttempt | null => {
   if (!isString(puzzleId)) return null;
   if (!isNumber(attempt) || !isNumber(moves) || !isNumber(timeMs) || !isNumber(target)) return null;
   if (!isString(completedAt)) return null;
-  return { puzzleId, attempt, moves, timeMs, target, completedAt };
+  const restarts = raw['restarts'];
+  return { puzzleId, attempt, moves, timeMs, target, completedAt,
+    ...(nonnegativeInteger(restarts) && restarts > 0 ? { restarts } : {}),
+    ...(raw['late'] === true ? { late: true as const } : {}) };
 };
 
 const parseCommands = (raw: unknown): readonly Command[] | null => {
@@ -151,7 +166,10 @@ const parseDaily = (raw: unknown): SaveData['daily'] | null => {
   // valgfri, så en ødelagt verdi kastes som om den manglet i stedet for å velte hele
   // lagringen og dermed stjernene.
   const inProgress = parseDailyProgress(raw['inProgress']);
-  return inProgress === null || inProgress === undefined ? { attempts, streak } : { attempts, streak, inProgress };
+  const paused = parseDailyProgress(raw['paused']);
+  return { attempts, streak,
+    ...(inProgress === null || inProgress === undefined ? {} : { inProgress }),
+    ...(paused === null || paused === undefined ? {} : { paused }) };
 };
 
 const parseBlitz = (raw: unknown): SaveData['blitz'] | null => {
@@ -316,7 +334,8 @@ export const markIntroSeen = (data: SaveData, id: string): SaveData =>
 
 export const setDailyProgress = (data: SaveData, progress: DailyProgress | undefined): SaveData => {
   if (progress === undefined) {
-    return { ...data, daily: { attempts: data.daily.attempts, streak: data.daily.streak } };
+    const { attempts, streak, paused } = data.daily;
+    return { ...data, daily: { attempts, streak, ...(paused === undefined ? {} : { paused }) } };
   }
   return { ...data, daily: { ...data.daily, inProgress: progress } };
 };

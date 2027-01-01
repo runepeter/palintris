@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { readChallenge } from '../game/challenge';
 import { parseLevelId } from '../core/progression';
 import { audio } from '../audio/sound';
 import { COLORS, cssColor, FONTS } from '../theme/theme';
-import { createServices, installServices } from './services';
+import { createServices, installServices, services } from './services';
 import { SCENE } from './ui';
 import { ART, registerJewelFrames } from './art';
 
@@ -53,6 +54,12 @@ export class BootScene extends Phaser.Scene {
 
   private next(): void {
     document.getElementById('loading')?.remove();
+    const challenge = readChallenge(window.location.search, new Date());
+    if (challenge !== null) {
+      if (challenge !== 'invalid') services(this).challenge = challenge;
+      this.scene.start(SCENE.daily, { invalidLink: challenge === 'invalid' });
+      return;
+    }
     const params = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
     const hasBoard = this.scene.get(SCENE.board) !== null;
     const mode = params?.get('mode') ?? null;

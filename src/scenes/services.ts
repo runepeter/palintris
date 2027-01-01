@@ -6,6 +6,7 @@ import { SolverClient } from '../core/solverClient';
 import type { WorkerLike, WorkerOut } from '../core/solverProtocol';
 import type { Settings } from '../core/storage';
 import { BlitzQueue } from '../game/blitz';
+import type { Challenge } from '../game/challenge';
 import { BlitzMode } from '../game/modes/blitz';
 import { CampaignMode } from '../game/modes/campaign';
 import { DailyMode } from '../game/modes/daily';
@@ -33,6 +34,8 @@ export interface Services {
   readonly modes: Modes;
   readonly solver: SolverPort;
   readonly settings: () => Settings;
+  /** Utfordringen spilleren åpnet fra en lenke. Gjelder til spilleren går til menyen. */
+  challenge: Challenge | null;
   /** Blitz teller løste brett per omgang, så en ny omgang trenger fersk modus og kø. */
   restartBlitz: () => void;
 }
@@ -78,6 +81,7 @@ export const createServices = (): Services => {
     modes,
     solver: createSolverPort(worker),
     settings: () => store.data.settings,
+    challenge: null,
     restartBlitz: (): void => {
       modes.blitz = newBlitz(store);
     },
@@ -89,3 +93,6 @@ export const installServices = (game: Phaser.Game, s: Services): void => {
 };
 
 export const services = (scene: Phaser.Scene): Services => scene.registry.get(REGISTRY_KEY) as Services;
+
+/** Brettet Daglig gjelder nå: utfordringen fra en lenke, ellers dagens. */
+export const activeDailyId = (s: Services): string => s.challenge?.puzzleId ?? s.modes.daily.todayId();

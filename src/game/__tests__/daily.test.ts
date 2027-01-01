@@ -10,10 +10,8 @@ import {
   DAILY_BUDGET,
   dailyPuzzle,
   dailyPuzzleId,
-  dailyShareText,
   displayStreak,
   parseDailyPuzzleId,
-  sharedAttempt,
   streakAfter,
   utcDateKey,
 } from '../daily';
@@ -120,26 +118,6 @@ describe('displayStreak', () => {
   });
 });
 
-describe('dailyShareText', () => {
-  it('har tre linjer med trekk, mål, tid og ruter', () => {
-    const text = dailyShareText(attempt());
-    expect(text).toBe(
-      ['Palintris Daglig · 8. september', '3 trekk · mål 2 · 1:05 · forsøk 1', '🟩🟩🟨'].join('\n')
-    );
-  });
-
-  it('nevner dagens regel', () => {
-    const text = dailyShareText(attempt({ puzzleId: dailyPuzzleId('2026-12-29', DAILY_VERSION) }));
-    expect(text.split('\n')[0]).toBe('Palintris Daglig · 29. desember · Roter 4');
-  });
-
-  it('gir bare grønne ruter når målet er nådd', () => {
-    const lines = dailyShareText(attempt({ moves: 2, target: 2, timeMs: 9000, attempt: 2 })).split('\n');
-    expect(lines[1]).toBe('2 trekk · mål 2 · 0:09 · forsøk 2');
-    expect(lines[2]).toBe('🟩🟩');
-  });
-});
-
 describe('streakAfter', () => {
   it('teller sammenhengende dager til og med datoen', () => {
     const attempts = ['2026-09-06', '2026-09-07', '2026-09-08'].map((d) =>
@@ -183,21 +161,6 @@ describe('bestAttempt', () => {
 
   it('gir undefined uten forsøk på puslespillet', () => {
     expect(bestAttempt([], dailyPuzzleId('2026-09-08', 1))).toBeUndefined();
-  });
-});
-
-describe('sharedAttempt', () => {
-  it('velger første fullførte forsøk, ikke det beste', () => {
-    const id = dailyPuzzleId('2026-09-08', 1);
-    const attempts = [
-      attempt({ puzzleId: id, attempt: 1, moves: 6, timeMs: 9000 }),
-      attempt({ puzzleId: id, attempt: 2, moves: 3, timeMs: 1000 }),
-    ];
-    expect(sharedAttempt(attempts, id)?.moves).toBe(6);
-  });
-
-  it('gir undefined når dagen ikke er fullført', () => {
-    expect(sharedAttempt([], dailyPuzzleId('2026-09-08', 1))).toBeUndefined();
   });
 });
 
